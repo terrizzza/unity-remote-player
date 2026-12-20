@@ -19,6 +19,7 @@ namespace Terrizzza.RemotePlayer
         public string t, c, token, k, s;
         public double ts;
         public float x, y, lx, ly, rx, ry, lt, rt;
+        public float[] v;
         public int b;
         public bool d;
     }
@@ -38,6 +39,9 @@ namespace Terrizzza.RemotePlayer
         static int lastW, lastH;
         static EditorWindow gameView;
         internal static volatile int fpsCached = 60;
+        static int framesThisSecond;
+        static double secondStart;
+        public static int SentFps { get; private set; }
 
         static readonly Assembly editorAsm = typeof(Editor).Assembly;
         static readonly Type gameViewType = editorAsm.GetType("UnityEditor.GameView");
@@ -188,6 +192,9 @@ namespace Terrizzza.RemotePlayer
             if (!EditorApplication.isPlaying) EditorApplication.QueuePlayerLoopUpdate();
 
             double now = EditorApplication.timeSinceStartup;
+            if (now - secondStart >= 1) { SentFps = framesThisSecond; framesThisSecond = 0; secondStart = now; }
+            // A readback whose source texture is destroyed mid-flight (e.g. entering Play mode) may never call back.
+            if (readbackPending && now - lastCapture > 1) readbackPending = false;
             if (readbackPending || now - lastCapture < 1.0 / RemotePlayerSettings.Fps) return;
             if (client.InFlight >= MaxFramesInFlight) { quality = Math.Max(30, quality - 5); return; }
             if (client.InFlight == 0) quality = Math.Min(RemotePlayerSettings.Quality, quality + 1);
@@ -210,6 +217,7 @@ namespace Terrizzza.RemotePlayer
                 readbackPending = false;
                 if (req.hasError || target.Closed) return;
                 var pixels = req.GetData<byte>().ToArray();
+                framesThisSecond++;
                 Interlocked.Increment(ref target.InFlight);
                 ThreadPool.QueueUserWorkItem(_ =>
                 {

@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using TouchPhase = UnityEngine.InputSystem.TouchPhase;
+using Gyroscope = UnityEngine.InputSystem.Gyroscope;
 
 namespace Terrizzza.RemotePlayer
 {
@@ -79,6 +80,13 @@ namespace Terrizzza.RemotePlayer
                         leftTrigger = m.lt,
                         rightTrigger = m.rt,
                     });
+                    break;
+                case "motion":
+                    // shortcut: raw CoreMotion axes, not remapped to Unity's iOS sensor conventions; remap if a game depends on exact axes.
+                    if (m.v == null || m.v.Length < 10) return;
+                    InputSystem.QueueDeltaStateEvent(Device<Accelerometer>("RemoteAccelerometer").acceleration, new Vector3(m.v[0], m.v[1], m.v[2]));
+                    InputSystem.QueueDeltaStateEvent(Device<Gyroscope>("RemoteGyroscope").angularVelocity, new Vector3(m.v[3], m.v[4], m.v[5]));
+                    InputSystem.QueueDeltaStateEvent(Device<AttitudeSensor>("RemoteAttitude").attitude, new Quaternion(m.v[6], m.v[7], m.v[8], m.v[9]));
                     break;
             }
         }
