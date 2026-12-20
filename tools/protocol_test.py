@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""End-to-end check against a running Editor: stream, Play/Stop, key, mouse, touch, gamepad.
+Usage: protocol_test.py [host] [port] [token]"""
+import json, socket, struct, sys, time
+
+host = sys.argv[1] if len(sys.argv) > 1 else "127.0.0.1"
+port = int(sys.argv[2]) if len(sys.argv) > 2 else 47800
+token = sys.argv[3] if len(sys.argv) > 3 else ""
+
+def connect():
+    s = socket.create_connection((host, port), timeout=5)
+    s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    send(s, {"t": "hello", "token": token})
+    return s
+
+def send(s, msg):
+    body = json.dumps(msg).encode()
+    s.sendall(struct.pack(">IB", len(body) + 1, 1) + body)
+
+def recv_exact(s, n):
+    b = b""
+    while len(b) < n:
+        c = s.recv(n - len(b))
+        if not c: raise ConnectionError("closed")
+        b += c
+    return b
+
+def read(s):
+    n, t = struct.unpack(">IB", recv_exact(s, 5))
+    p = recv_exact(s, n - 1)
+    return t, (json.loads(p) if t == 1 else p)
+
+def pump(s, seconds, want_state=None):
+    """Read for a while, ack frames. Returns (frames, last_state, last_jpeg)."""
+    end, frames, state, jpg = time.time() + seconds, 0, None, None
+    while time.time() < end:
+        t, p = read(s)
+        if t == 2:
+            frames += 1; jpg = p; send(s, {"t": "ack"})
+        elif p.get("t") == "state":
+            state = p["s"]
+            if want_state and state == want_state: return frames, state, jpg
+    return frames, state, jpg
+
+def reconnect_until(state, timeout=60):
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            s = connect()
+            _, st, _ = pump(s, 3, state)
+            if st == state: return s
+            s.close()
+        except (OSError, ConnectionError):
+            time.sleep(0.5)
+    raise SystemExit(f"FAIL: never reached state {state}")
+
+s = connect()
+frames, state, jpg = pump(s, 3)
+assert frames > 0 and jpg[:2] == b"\xff\xd8", "no JPEG frames"
+open("/tmp/urp-frame-edit.jpg", "wb").write(jpg)
+print(f"OK stream in {state}: {frames / 3:.0f} fps, {len(jpg)} bytes/frame")
+
+send(s, {"t": "cmd", "c": "play"})
+s.close()  # entering Play mode reloads the domain and drops the socket
+s = reconnect_until("playing")
+frames, _, jpg = pump(s, 3)
+open("/tmp/urp-frame-play.jpg", "wb").write(jpg)
+print(f"OK playing, {frames / 3:.0f} fps")
+
+for msg in [
+    {"t": "key", "k": "Space", "d": True}, {"t": "key", "k": "Space", "d": False},
+    {"t": "mouse", "x": 0.25, "y": 0.25}, {"t": "btn", "b": 0, "d": True}, {"t": "btn", "b": 0, "d": False},
+    {"t": "touch", "b": 0, "s": "began", "x": 0.75, "y": 0.75}, {"t": "touch", "b": 0, "s": "ended", "x": 0.75, "y": 0.75},
+    {"t": "pad", "b": 1 << 6}, {"t": "pad", "b": 0},
+]:
+    send(s, msg); pump(s, 0.3)
+print("sent key, mouse, touch, gamepad")
+
+send(s, {"t": "cmd", "c": "pause"}); _, st, _ = pump(s, 3, "paused"); print("OK", st)
+send(s, {"t": "cmd", "c": "pause"}); _, st, _ = pump(s, 3, "playing"); print("OK", st)
+send(s, {"t": "cmd", "c": "stop"})
+s.close()
+s = reconnect_until("editing")
+print("OK back to editing")

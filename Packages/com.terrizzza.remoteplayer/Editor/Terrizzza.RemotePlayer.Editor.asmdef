@@ -1,0 +1,11 @@
+{
+  "name": "Terrizzza.RemotePlayer.Editor",
+  "references": ["Unity.InputSystem"],
+  "includePlatforms": ["Editor"],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": false,
+  "versionDefines": [
+    { "name": "com.unity.inputsystem", "expression": "1.0.0", "define": "RP_INPUTSYSTEM" }
+  ]
+}

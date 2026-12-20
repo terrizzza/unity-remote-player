@@ -1,0 +1,306 @@
+using System;
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Text;
+using System.Threading;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Experimental.Rendering;
+using UnityEngine.Rendering;
+
+namespace Terrizzza.RemotePlayer
+{
+    // Wire format, both directions: [u32 big-endian length][u8 type][payload], type 1 = UTF-8 JSON, 2 = JPEG.
+    [Serializable]
+    class Msg
+    {
+        public string t, c, token, k, s;
+        public double ts;
+        public float x, y, lx, ly, rx, ry, lt, rt;
+        public int b;
+        public bool d;
+    }
+
+    [InitializeOnLoad]
+    static class RemotePlayerServer
+    {
+        const int MaxFramesInFlight = 2;
+
+        static TcpListener listener;
+        static Client client;
+        static readonly ConcurrentQueue<Msg> inbox = new ConcurrentQueue<Msg>();
+        static double lastCapture;
+        static bool readbackPending;
+        static int quality;
+        static string lastState;
+        static int lastW, lastH;
+        static EditorWindow gameView;
+        internal static volatile int fpsCached = 60;
+
+        static readonly Assembly editorAsm = typeof(Editor).Assembly;
+        static readonly Type gameViewType = editorAsm.GetType("UnityEditor.GameView");
+        static readonly FieldInfo targetTexField = editorAsm.GetType("UnityEditor.PlayModeView")
+            ?.GetField("m_TargetTexture", BindingFlags.NonPublic | BindingFlags.Instance);
+        // Wakes the editor loop; without it an unfocused editor in Edit mode only ticks ~6 times per second.
+        static readonly MethodInfo signalTick = typeof(EditorApplication).GetMethod("SignalTick", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+
+        public static string Status { get; private set; } = "Stopped";
+
+        static RemotePlayerServer()
+        {
+            AssemblyReloadEvents.beforeAssemblyReload += Stop;
+            EditorApplication.quitting += Stop;
+            EditorApplication.update += Tick;
+            EditorApplication.playModeStateChanged += _ => Application.runInBackground = true;
+            Restart();
+        }
+
+        public static void Restart()
+        {
+            Stop();
+            quality = RemotePlayerSettings.Quality;
+            fpsCached = RemotePlayerSettings.Fps;
+            if (!RemotePlayerSettings.Enabled) return;
+            if (targetTexField == null) { Status = "Error: GameView internals not found in this Unity version"; Debug.LogError("[RemotePlayer] " + Status); return; }
+            try
+            {
+                listener = new TcpListener(IPAddress.Any, RemotePlayerSettings.Port);
+                listener.Server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                listener.Start();
+                var l = listener;
+                new Thread(() => AcceptLoop(l)) { IsBackground = true, Name = "RemotePlayer accept" }.Start();
+                new Thread(() => TickLoop(l)) { IsBackground = true, Name = "RemotePlayer tick" }.Start();
+                Status = "Listening on port " + RemotePlayerSettings.Port;
+            }
+            catch (Exception e)
+            {
+                Status = "Error: " + e.Message;
+                Debug.LogError("[RemotePlayer] " + Status);
+            }
+        }
+
+        static void Stop()
+        {
+            try { listener?.Stop(); } catch { }
+            listener = null;
+            client?.Close();
+            client = null;
+            Status = "Stopped";
+        }
+
+        static void AcceptLoop(TcpListener l)
+        {
+            while (true)
+            {
+                TcpClient tcp;
+                try { tcp = l.AcceptTcpClient(); } catch { return; }
+                var ip = ((IPEndPoint)tcp.Client.RemoteEndPoint).Address;
+                if (!IsLocalNetwork(ip)) { tcp.Close(); continue; }
+                tcp.NoDelay = true;
+                var c = new Client(tcp);
+                new Thread(() => ReadLoop(c)) { IsBackground = true, Name = "RemotePlayer read" }.Start();
+            }
+        }
+
+        static void TickLoop(TcpListener l)
+        {
+            while (listener == l)
+            {
+                if (client != null && signalTick != null) try { signalTick.Invoke(null, null); } catch { }
+                Thread.Sleep(1000 / Math.Max(10, fpsCached));
+            }
+        }
+
+        // Only private ranges: LAN, loopback, link-local and 100.64/10 (common for VPN tunnels such as WireGuard).
+        internal static bool IsLocalNetwork(IPAddress ip)
+        {
+            if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+            if (IPAddress.IsLoopback(ip)) return true;
+            if (ip.AddressFamily == AddressFamily.InterNetworkV6) return ip.IsIPv6LinkLocal || (ip.GetAddressBytes()[0] & 0xFE) == 0xFC;
+            var b = ip.GetAddressBytes();
+            return b[0] == 10 || (b[0] == 172 && (b[1] & 0xF0) == 16) || (b[0] == 192 && b[1] == 168)
+                || (b[0] == 169 && b[1] == 254) || (b[0] == 100 && (b[1] & 0xC0) == 64);
+        }
+
+        static void ReadLoop(Client c)
+        {
+            var stream = c.Tcp.GetStream();
+            var header = new byte[5];
+            bool authed = false;
+            try
+            {
+                while (true)
+                {
+                    ReadExact(stream, header, 5);
+                    int len = (header[0] << 24) | (header[1] << 16) | (header[2] << 8) | header[3];
+                    if (len < 1 || len > 65536) return;
+                    var payload = new byte[len - 1];
+                    ReadExact(stream, payload, payload.Length);
+                    if (header[4] != 1) continue;
+                    var m = JsonUtility.FromJson<Msg>(Encoding.UTF8.GetString(payload));
+                    if (!authed)
+                    {
+                        if (m.t != "hello" || (m.token ?? "") != RemotePlayerSettings.CachedToken)
+                        {
+                            c.SendJson("{\"t\":\"error\",\"m\":\"bad token\"}");
+                            return;
+                        }
+                        authed = true;
+                        inbox.Enqueue(new Msg { t = "_connected", ts = c.Id });
+                        continue;
+                    }
+                    if (m.t == "ack") Interlocked.Decrement(ref c.InFlight);
+                    else if (m.t == "ping") c.SendJson("{\"t\":\"pong\",\"ts\":" + m.ts.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "}");
+                    else { m.ts = c.Id; inbox.Enqueue(m); }
+                }
+            }
+            catch { }
+            finally { c.Close(); }
+        }
+
+        static void ReadExact(NetworkStream s, byte[] buf, int n)
+        {
+            int off = 0;
+            while (off < n)
+            {
+                int r = s.Read(buf, off, n - off);
+                if (r <= 0) throw new Exception("closed");
+                off += r;
+            }
+        }
+
+        static void Tick()
+        {
+            while (inbox.TryDequeue(out var m)) Handle(m);
+            if (client != null && client.Closed) { client = null; RemoteInput.ReleaseAll(); }
+            if (client == null) return;
+
+            string state = !EditorApplication.isPlaying ? "editing" : EditorApplication.isPaused ? "paused" : "playing";
+            if (EditorApplication.isPlayingOrWillChangePlaymode != EditorApplication.isPlaying) state = "switching";
+            if (state != lastState || lastW == 0) SendState(state);
+
+            // Keep the Game view rendering while Unity is unfocused or the screen is locked.
+            if (gameView == null) gameView = FindGameView();
+            if (gameView == null) return;
+            gameView.Repaint();
+            if (!EditorApplication.isPlaying) EditorApplication.QueuePlayerLoopUpdate();
+
+            double now = EditorApplication.timeSinceStartup;
+            if (readbackPending || now - lastCapture < 1.0 / RemotePlayerSettings.Fps) return;
+            if (client.InFlight >= MaxFramesInFlight) { quality = Math.Max(30, quality - 5); return; }
+            if (client.InFlight == 0) quality = Math.Min(RemotePlayerSettings.Quality, quality + 1);
+
+            var src = targetTexField.GetValue(gameView) as RenderTexture;
+            if (src == null || !src.IsCreated()) return;
+            lastCapture = now;
+            if (src.width != lastW || src.height != lastH) { lastW = src.width; lastH = src.height; SendState(state); }
+
+            int w = Math.Min(src.width, RemotePlayerSettings.MaxWidth);
+            int h = Math.Max(1, src.height * w / src.width);
+            var tmp = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            // The Game view texture is stored top-down; flip while scaling so the JPEG is upright.
+            Graphics.Blit(src, tmp, new Vector2(1, -1), new Vector2(0, 1));
+            var target = client;
+            int q = quality;
+            readbackPending = true;
+            AsyncGPUReadback.Request(tmp, 0, TextureFormat.RGBA32, req =>
+            {
+                readbackPending = false;
+                if (req.hasError || target.Closed) return;
+                var pixels = req.GetData<byte>().ToArray();
+                Interlocked.Increment(ref target.InFlight);
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    // EncodeArrayToJPG is documented as thread safe; keeps encoding off the editor thread.
+                    var jpg = ImageConversion.EncodeArrayToJPG(pixels, GraphicsFormat.R8G8B8A8_SRGB, (uint)w, (uint)h, 0, q);
+                    target.Send(2, jpg);
+                });
+            });
+            RenderTexture.ReleaseTemporary(tmp);
+        }
+
+        static void SendState(string state)
+        {
+            lastState = state;
+            client.SendJson($"{{\"t\":\"state\",\"s\":\"{state}\",\"w\":{lastW},\"h\":{lastH}}}");
+        }
+
+        static EditorWindow FindGameView()
+        {
+            var views = Resources.FindObjectsOfTypeAll(gameViewType);
+            return views.Length > 0 ? (EditorWindow)views[0] : EditorWindow.GetWindow(gameViewType, false, "Game", false);
+        }
+
+        static void Handle(Msg m)
+        {
+            if (m.t == "_connected")
+            {
+                // One viewer at a time: the newest connection wins.
+                var c = Client.ById((int)m.ts);
+                if (c == null) return;
+                client?.Close();
+                client = c;
+                lastState = null;
+                Application.runInBackground = true;
+                return;
+            }
+            if (client == null || client.Id != (int)m.ts) return;
+            switch (m.t)
+            {
+                case "cmd":
+                    if (m.c == "play") EditorApplication.isPlaying = true;
+                    else if (m.c == "stop") EditorApplication.isPlaying = false;
+                    else if (m.c == "pause") EditorApplication.isPaused = !EditorApplication.isPaused;
+                    else if (m.c == "step") EditorApplication.Step();
+                    break;
+                default:
+                    if (EditorApplication.isPlaying) RemoteInput.Handle(m, lastW, lastH);
+                    break;
+            }
+        }
+
+        public static bool HasClient => client != null && !client.Closed;
+
+        class Client
+        {
+            static int nextId;
+            static readonly ConcurrentDictionary<int, Client> all = new ConcurrentDictionary<int, Client>();
+            public readonly int Id = Interlocked.Increment(ref nextId);
+            public readonly TcpClient Tcp;
+            public int InFlight;
+            public volatile bool Closed;
+            readonly object sendLock = new object();
+
+            public Client(TcpClient tcp) { Tcp = tcp; all[Id] = this; }
+            public static Client ById(int id) => all.TryGetValue(id, out var c) && !c.Closed ? c : null;
+
+            public void SendJson(string json) => Send(1, Encoding.UTF8.GetBytes(json));
+
+            public void Send(byte type, byte[] payload)
+            {
+                if (Closed) return;
+                int len = payload.Length + 1;
+                var header = new byte[] { (byte)(len >> 24), (byte)(len >> 16), (byte)(len >> 8), (byte)len, type };
+                try
+                {
+                    lock (sendLock)
+                    {
+                        var s = Tcp.GetStream();
+                        s.Write(header, 0, 5);
+                        s.Write(payload, 0, payload.Length);
+                    }
+                }
+                catch { Close(); }
+            }
+
+            public void Close()
+            {
+                Closed = true;
+                all.TryRemove(Id, out _);
+                try { Tcp.Close(); } catch { }
+            }
+        }
+    }
+}

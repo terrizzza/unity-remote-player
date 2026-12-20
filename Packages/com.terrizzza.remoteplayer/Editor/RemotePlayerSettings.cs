@@ -1,0 +1,66 @@
+using System.Linq;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using UnityEditor;
+using UnityEngine;
+
+namespace Terrizzza.RemotePlayer
+{
+    // Stored per machine in EditorPrefs so the project itself is never modified.
+    static class RemotePlayerSettings
+    {
+        const string P = "Terrizzza.RemotePlayer.";
+
+        public static bool Enabled { get => EditorPrefs.GetBool(P + "Enabled", true); set => EditorPrefs.SetBool(P + "Enabled", value); }
+        public static int Port { get => EditorPrefs.GetInt(P + "Port", 47800); set => EditorPrefs.SetInt(P + "Port", value); }
+        public static string Token { get => EditorPrefs.GetString(P + "Token", ""); set { EditorPrefs.SetString(P + "Token", value); CachedToken = value; } }
+        public static int Quality { get => EditorPrefs.GetInt(P + "Quality", 70); set => EditorPrefs.SetInt(P + "Quality", value); }
+        public static int MaxWidth { get => EditorPrefs.GetInt(P + "MaxWidth", 1280); set => EditorPrefs.SetInt(P + "MaxWidth", value); }
+        public static int Fps { get => EditorPrefs.GetInt(P + "Fps", 60); set => EditorPrefs.SetInt(P + "Fps", value); }
+
+        // EditorPrefs is main-thread only; the socket thread reads this copy.
+        public static volatile string CachedToken = EditorPrefs.GetString(P + "Token", "");
+    }
+
+    class RemotePlayerWindow : EditorWindow
+    {
+        [MenuItem("Tools/Remote Player")]
+        static void Open() => GetWindow<RemotePlayerWindow>("Remote Player");
+
+        void OnGUI()
+        {
+            EditorGUI.BeginChangeCheck();
+            bool enabled = EditorGUILayout.Toggle("Server enabled", RemotePlayerSettings.Enabled);
+            int port = EditorGUILayout.IntField("Port", RemotePlayerSettings.Port);
+            string token = EditorGUILayout.TextField("Token (optional)", RemotePlayerSettings.Token);
+            int quality = EditorGUILayout.IntSlider("JPEG quality", RemotePlayerSettings.Quality, 30, 95);
+            int maxWidth = EditorGUILayout.IntSlider("Max width", RemotePlayerSettings.MaxWidth, 320, 3840);
+            int fps = EditorGUILayout.IntSlider("Max FPS", RemotePlayerSettings.Fps, 10, 60);
+            if (EditorGUI.EndChangeCheck())
+            {
+                bool restart = enabled != RemotePlayerSettings.Enabled || port != RemotePlayerSettings.Port;
+                RemotePlayerSettings.Enabled = enabled;
+                RemotePlayerSettings.Port = Mathf.Clamp(port, 1024, 65535);
+                RemotePlayerSettings.Token = token;
+                RemotePlayerSettings.Quality = quality;
+                RemotePlayerSettings.MaxWidth = maxWidth;
+                RemotePlayerSettings.Fps = RemotePlayerServer.fpsCached = fps;
+                if (restart) RemotePlayerServer.Restart();
+            }
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Status", RemotePlayerServer.Status);
+            EditorGUILayout.LabelField("Viewer", RemotePlayerServer.HasClient ? "connected" : "none");
+            var ips = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.OperationalStatus == OperationalStatus.Up)
+                .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+                .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork && RemotePlayerServer.IsLocalNetwork(a.Address) && !System.Net.IPAddress.IsLoopback(a.Address))
+                .Select(a => a.Address.ToString());
+            EditorGUILayout.LabelField("This Mac", string.Join(", ", ips));
+#if !RP_INPUTSYSTEM
+            EditorGUILayout.HelpBox("Input System package not installed: keyboard/mouse from the client are ignored. The legacy Input Manager cannot be injected.", MessageType.Warning);
+#endif
+        }
+
+        void OnInspectorUpdate() => Repaint();
+    }
+}

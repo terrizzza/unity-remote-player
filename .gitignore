@@ -1,0 +1,16 @@
+.DS_Store
+# Xcode / SwiftPM
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.swiftpm/
+.build/
+*.dmg
+# Unity (if a test project is ever placed here)
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Ll]ogs/
+UserSettings/
+__pycache__/
