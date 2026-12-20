@@ -7,12 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1520EAA8F1EFBB53DE3C189C /* ConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B2AF7C8760A10DB469027FF /* ConsoleView.swift */; };
 		1794B100F56D1850202B91DD /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0272ADEAD7948647FD4D9EB8 /* ContentView.swift */; };
 		35178BF3D992696AE6507455 /* GamepadForwarder.swift in Sources */ = {isa = PBXBuildFile; fileRef = D89894BF1281310B41CAD759 /* GamepadForwarder.swift */; };
 		8E92EC1C151F2A35816BBAAB /* RemoteSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E237E3E971424F2F67D4A068 /* RemoteSession.swift */; };
 		94DF9D956AEA9CFFD140631B /* StreamView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED2BD5B83A2A0EBDCE831881 /* StreamView.swift */; };
 		9D176477E701AF92BFFF1746 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0272ADEAD7948647FD4D9EB8 /* ContentView.swift */; };
 		A35BBA44DB0D8B810E899BDD /* GamepadForwarder.swift in Sources */ = {isa = PBXBuildFile; fileRef = D89894BF1281310B41CAD759 /* GamepadForwarder.swift */; };
+		C9B5AE02C77CCAEB3274B0E0 /* ConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B2AF7C8760A10DB469027FF /* ConsoleView.swift */; };
 		D456ABF9D25F9D95F41ACB44 /* RemoteSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E237E3E971424F2F67D4A068 /* RemoteSession.swift */; };
 		F6CD376BEDC40F0DDE7F2D1D /* StreamView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03D4279BA2D2FAD21BBFD811 /* StreamView.swift */; };
 /* End PBXBuildFile section */
@@ -21,6 +23,7 @@
 		0272ADEAD7948647FD4D9EB8 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		03D4279BA2D2FAD21BBFD811 /* StreamView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamView.swift; sourceTree = "<group>"; };
 		2F484505E52862B61ECE4E48 /* RemotePlayerMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RemotePlayerMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5B2AF7C8760A10DB469027FF /* ConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsoleView.swift; sourceTree = "<group>"; };
 		A7BB0069FB1BFB1B312A9516 /* RemotePlayeriOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RemotePlayeriOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D89894BF1281310B41CAD759 /* GamepadForwarder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamepadForwarder.swift; sourceTree = "<group>"; };
 		E237E3E971424F2F67D4A068 /* RemoteSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteSession.swift; sourceTree = "<group>"; };
@@ -58,6 +61,7 @@
 		B424E53AD0A784F2E77A9C1D /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				5B2AF7C8760A10DB469027FF /* ConsoleView.swift */,
 				0272ADEAD7948647FD4D9EB8 /* ContentView.swift */,
 				D89894BF1281310B41CAD759 /* GamepadForwarder.swift */,
 				E237E3E971424F2F67D4A068 /* RemoteSession.swift */,
@@ -152,6 +156,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1520EAA8F1EFBB53DE3C189C /* ConsoleView.swift in Sources */,
 				9D176477E701AF92BFFF1746 /* ContentView.swift in Sources */,
 				35178BF3D992696AE6507455 /* GamepadForwarder.swift in Sources */,
 				D456ABF9D25F9D95F41ACB44 /* RemoteSession.swift in Sources */,
@@ -163,6 +168,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C9B5AE02C77CCAEB3274B0E0 /* ConsoleView.swift in Sources */,
 				1794B100F56D1850202B91DD /* ContentView.swift in Sources */,
 				A35BBA44DB0D8B810E899BDD /* GamepadForwarder.swift in Sources */,
 				8E92EC1C151F2A35816BBAAB /* RemoteSession.swift in Sources */,

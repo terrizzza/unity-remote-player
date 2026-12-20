@@ -15,6 +15,7 @@ struct ContentView: View {
     @AppStorage("touchMode") private var touchMode = true
     @State private var gamepad: GamepadForwarder?
     @State private var wantConnected = false
+    @State private var showConsole = false
 
     var body: some View {
         Group {
@@ -59,6 +60,15 @@ struct ContentView: View {
         .disabled(!session.isConnected)
     }
 
+    private var consoleButton: some View {
+        let errors = session.logs.lazy.filter { $0.level == 2 }.count
+        return Button { showConsole.toggle() } label: {
+            Label(errors > 0 ? "Consola (\(errors))" : "Consola", systemImage: "terminal")
+                .foregroundStyle(errors > 0 ? .red : .primary)
+        }
+        .help("Consola de Unity")
+    }
+
     private func connect() {
         wantConnected = true
         session.connect(host: host.trimmingCharacters(in: .whitespaces), port: UInt16(clamping: port), token: token)
@@ -71,13 +81,18 @@ struct ContentView: View {
 
     #if os(macOS)
     private var stream: some View {
-        StreamView(session: session, image: session.image, touchMode: touchMode)
-            .frame(minWidth: 320, minHeight: 200)
+        VSplitView {
+            StreamView(session: session, image: session.image, touchMode: touchMode)
+                .overlay { BusyOverlay(session: session) }
+                .frame(minWidth: 320, minHeight: 200)
+            if showConsole { ConsoleView(session: session).frame(minHeight: 120, idealHeight: 220) }
+        }
             .navigationTitle(host)
             .toolbar {
                 ToolbarItemGroup { controls() }
                 ToolbarItem { Text(status).monospacedDigit().foregroundStyle(.secondary) }
                 ToolbarItem { Toggle("Ratón = táctil", isOn: $touchMode).help("El clic izquierdo y el pellizco del trackpad llegan como toques") }
+                ToolbarItem { consoleButton }
                 ToolbarItem { Button("Desconectar", action: disconnect) }
             }
     }
@@ -87,10 +102,12 @@ struct ContentView: View {
     private var stream: some View {
         ZStack(alignment: .top) {
             StreamView(session: session, image: session.image).ignoresSafeArea()
+            BusyOverlay(session: session).frame(maxHeight: .infinity)
             if showOverlay {
                 HStack(spacing: 18) {
                     controls()
                     Text(status).font(.caption).monospacedDigit()
+                    consoleButton.labelStyle(.iconOnly)
                     Button(action: disconnect) { Image(systemName: "xmark") }
                     Button { showOverlay = false } label: { Image(systemName: "chevron.up") }
                 }
@@ -101,6 +118,7 @@ struct ContentView: View {
                     .background(.ultraThinMaterial, in: Circle())
             }
         }
+        .sheet(isPresented: $showConsole) { ConsoleView(session: session).presentationDetents([.medium, .large]) }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
     }

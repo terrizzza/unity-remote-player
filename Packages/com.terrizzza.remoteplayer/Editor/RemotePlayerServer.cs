@@ -24,6 +24,20 @@ namespace Terrizzza.RemotePlayer
         public bool d;
     }
 
+    [Serializable]
+    class LogMsg
+    {
+        public string t = "log", m, st, dom;
+        public int l, n;
+    }
+
+    [Serializable]
+    class BusyMsg
+    {
+        public string t = "busy", s, d;
+        public float p = -1;
+    }
+
     [InitializeOnLoad]
     static class RemotePlayerServer
     {
@@ -43,6 +57,15 @@ namespace Terrizzza.RemotePlayer
         static double secondStart;
         public static int SentFps { get; private set; }
 
+        // Console mirror: recent history is replayed to each new viewer; "dom" changes on every domain reload so the client can dedupe.
+        const int LogHistory = 300;
+        static readonly string domainId = Guid.NewGuid().ToString("N").Substring(0, 8);
+        static readonly ConcurrentQueue<LogMsg> pendingLogs = new ConcurrentQueue<LogMsg>();
+        static readonly System.Collections.Generic.List<LogMsg> logs = new System.Collections.Generic.List<LogMsg>();
+        static int logSeq;
+        static string lastBusy;
+        static double lastBusySent;
+
         static readonly Assembly editorAsm = typeof(Editor).Assembly;
         static readonly Type gameViewType = editorAsm.GetType("UnityEditor.GameView");
         static readonly FieldInfo targetTexField = editorAsm.GetType("UnityEditor.PlayModeView")
@@ -54,7 +77,10 @@ namespace Terrizzza.RemotePlayer
 
         static RemotePlayerServer()
         {
-            AssemblyReloadEvents.beforeAssemblyReload += Stop;
+            // Import workers and batch-mode Editors run [InitializeOnLoad] too; only the interactive Editor may own the port.
+            if (Application.isBatchMode || AssetDatabase.IsAssetImportWorkerProcess()) return;
+            AssemblyReloadEvents.beforeAssemblyReload += () => { SendBusy("reloading", null, -1); Stop(); };
+            Application.logMessageReceivedThreaded += OnLog;
             EditorApplication.quitting += Stop;
             EditorApplication.update += Tick;
             EditorApplication.playModeStateChanged += _ => Application.runInBackground = true;
@@ -71,7 +97,7 @@ namespace Terrizzza.RemotePlayer
             try
             {
                 listener = new TcpListener(IPAddress.Any, RemotePlayerSettings.Port);
-                listener.Server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                AllowRebindAfterReload(listener.Server);
                 listener.Start();
                 var l = listener;
                 new Thread(() => AcceptLoop(l)) { IsBackground = true, Name = "RemotePlayer accept" }.Start();
@@ -83,6 +109,17 @@ namespace Terrizzza.RemotePlayer
                 Status = "Error: " + e.Message;
                 Debug.LogError("[RemotePlayer] " + Status);
             }
+        }
+
+        // Mono's ReuseAddress also sets SO_REUSEPORT on macOS, which let a second process bind the same port.
+        // Plain SO_REUSEADDR only lets us rebind over our own TIME_WAIT sockets after a domain reload.
+        [System.Runtime.InteropServices.DllImport("libc")]
+        static extern int setsockopt(IntPtr fd, int level, int name, ref int value, int len);
+
+        static void AllowRebindAfterReload(Socket s)
+        {
+            int on = 1;
+            if (Application.platform == RuntimePlatform.OSXEditor) setsockopt(s.Handle, 0xFFFF, 0x4, ref on, 4); // SOL_SOCKET, SO_REUSEADDR
         }
 
         static void Stop()
@@ -175,11 +212,48 @@ namespace Terrizzza.RemotePlayer
             }
         }
 
+        static void OnLog(string message, string stack, LogType type)
+        {
+            int level = type == LogType.Log ? 0 : type == LogType.Warning ? 1 : 2;
+            pendingLogs.Enqueue(new LogMsg { m = Truncate(message), st = Truncate(stack), l = level, dom = domainId, n = Interlocked.Increment(ref logSeq) });
+        }
+
+        static string Truncate(string s) => s != null && s.Length > 4000 ? s.Substring(0, 4000) + "…" : s;
+
+        static void SendBusy(string state, string detail, float progress)
+        {
+            lastBusy = state;
+            lastBusySent = EditorApplication.timeSinceStartup;
+            client?.SendJson(JsonUtility.ToJson(new BusyMsg { s = state ?? "", d = detail, p = progress }));
+        }
+
+        static void UpdateBusy()
+        {
+            string busy = EditorApplication.isCompiling ? "compiling"
+                : EditorApplication.isUpdating ? "importing"
+                : EditorApplication.isPlayingOrWillChangePlaymode != EditorApplication.isPlaying ? "switching" : null;
+            string detail = null;
+            float progress = -1;
+            foreach (var item in Progress.EnumerateItems())
+            {
+                if (item.running) { detail = item.name; progress = item.indefinite ? -1 : item.progress; busy = busy ?? "working"; break; }
+            }
+            double now = EditorApplication.timeSinceStartup;
+            if (busy != lastBusy || (busy != null && now - lastBusySent > 0.25)) SendBusy(busy, detail, progress);
+        }
+
         static void Tick()
         {
             while (inbox.TryDequeue(out var m)) Handle(m);
             if (client != null && client.Closed) { client = null; RemoteInput.ReleaseAll(); }
+            while (pendingLogs.TryDequeue(out var log))
+            {
+                logs.Add(log);
+                if (logs.Count > LogHistory) logs.RemoveAt(0);
+                client?.SendJson(JsonUtility.ToJson(log));
+            }
             if (client == null) return;
+            UpdateBusy();
 
             string state = !EditorApplication.isPlaying ? "editing" : EditorApplication.isPaused ? "paused" : "playing";
             if (EditorApplication.isPlayingOrWillChangePlaymode != EditorApplication.isPlaying) state = "switching";
@@ -251,6 +325,8 @@ namespace Terrizzza.RemotePlayer
                 client?.Close();
                 client = c;
                 lastState = null;
+                lastBusy = "";
+                foreach (var log in logs) c.SendJson(JsonUtility.ToJson(log));
                 Application.runInBackground = true;
                 return;
             }
