@@ -24,6 +24,9 @@ final class RemoteSession: ObservableObject {
     @Published var busy: String?
     @Published var busyDetail: String?
     @Published var busyProgress: Double?
+    /// Game view resolution dropdown of the Editor and the selected entry.
+    @Published var sizes: [String] = []
+    @Published var sizeIndex = -1
 
     private var lastLog = ("", 0)
 
@@ -60,6 +63,11 @@ final class RemoteSession: ObservableObject {
         data.append(1)
         data.append(json)
         conn.send(content: data, completion: .idempotent)
+    }
+
+    func selectSize(_ i: Int) {
+        sizeIndex = i
+        send(["t": "size", "b": i])
     }
 
     func command(_ c: String) {
@@ -140,6 +148,9 @@ final class RemoteSession: ObservableObject {
                 case "state":
                     self.editorState = msg["s"] as? String ?? "?"
                     if self.busy == "reloading" { self.busy = nil }
+                case "sizes":
+                    self.sizes = msg["list"] as? [String] ?? []
+                    self.sizeIndex = msg["sel"] as? Int ?? -1
                 case "busy":
                     let s = msg["s"] as? String ?? ""
                     let p = msg["p"] as? Double ?? -1

@@ -56,6 +56,7 @@ namespace Terrizzza.RemotePlayer
                 .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork && RemotePlayerServer.IsLocalNetwork(a.Address) && !System.Net.IPAddress.IsLoopback(a.Address))
                 .Select(a => a.Address.ToString());
             EditorGUILayout.LabelField("This Mac", string.Join(", ", ips));
+            EditorGUILayout.LabelField("Web client", RemotePlayerServer.WebStatus.StartsWith("http") ? string.Join(", ", ips.Select(ip => $"http://{ip}:{RemotePlayerSettings.Port + 1}")) : RemotePlayerServer.WebStatus);
 #if !RP_INPUTSYSTEM
             EditorGUILayout.HelpBox("Input System package not installed: keyboard/mouse from the client are ignored. The legacy Input Manager cannot be injected.", MessageType.Warning);
 #endif

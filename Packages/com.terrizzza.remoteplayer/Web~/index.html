@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Unity Remote Player</title>
+<style>
+  :root { color-scheme: dark; --bar: #1e1f22; --line: #333; --text: #ddd; --dim: #888; --accent: #4c8dff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--text); font: 13px -apple-system, system-ui, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+  #bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; padding-top: max(6px, env(safe-area-inset-top)); background: var(--bar); border-bottom: 1px solid var(--line); }
+  button, select, input { font: inherit; color: var(--text); background: #2b2d31; border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; }
+  button:disabled { opacity: .4; }
+  button.on { border-color: var(--accent); color: #fff; }
+  #status { color: var(--dim); font-variant-numeric: tabular-nums; margin-right: auto; padding-left: 4px; }
+  #stage { flex: 1; position: relative; min-height: 0; }
+  #view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
+  #busy { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(30,31,34,.92); padding: 18px 26px; border-radius: 14px; text-align: center; display: none; pointer-events: none; }
+  #busy b { display: block; font-size: 15px; margin-top: 10px; }
+  #busy small { color: var(--dim); }
+  #busy progress { width: 220px; }
+  #console { height: 34%; display: none; flex-direction: column; background: #17181a; border-top: 1px solid var(--line); }
+  #console header { display: flex; gap: 6px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+  #console header span { margin-right: auto; }
+  #logs { flex: 1; overflow-y: auto; font-size: 12px; }
+  .log { padding: 4px 8px; border-bottom: 1px solid #222; white-space: pre-wrap; word-break: break-word; cursor: pointer; }
+  .log .m { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .log.open .m { display: block; }
+  .log pre { display: none; margin: 4px 0 0; color: var(--dim); font: 11px ui-monospace, monospace; white-space: pre-wrap; }
+  .log.open pre { display: block; }
+  .l1 { background: rgba(255,200,0,.07); } .l1::before { content: "⚠️ "; }
+  .l2 { background: rgba(255,60,60,.16); } .l2::before { content: "⛔️ "; }
+  .l0::before { content: "ℹ️ "; }
+  .log::before { float: left; margin-right: 6px; }
+  #login { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: #000c; }
+  #login div { background: var(--bar); padding: 18px; border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <button id="play" title="Play / Stop">▶︎</button>
+  <button id="pause" title="Pause">❚❚</button>
+  <button id="step" title="Step">▶︎❚</button>
+  <select id="size" title="Resolución del Game view"></select>
+  <button id="touch" title="El ratón llega como toques">Ratón = táctil</button>
+  <span id="status">conectando…</span>
+  <button id="cbtn">Consola</button>
+</div>
+<div id="stage">
+  <img id="view" tabindex="0" alt="Game view" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+  <div id="busy"><progress id="prog"></progress><b id="btitle"></b><small id="bdetail"></small></div>
+  <div id="login"><div><span>Token del servidor</span><input id="token" type="password"><button id="tokok">Conectar</button><small id="lerr"></small></div></div>
+</div>
+<div id="console">
+  <header><span>Consola</span><button id="f0" class="on">ℹ️ 0</button><button id="f1" class="on">⚠️ 0</button><button id="f2" class="on">⛔️ 0</button><button id="clear">Limpiar</button></header>
+  <div id="logs"></div>
+</div>
+<script>
+"use strict";
+// Same JSON messages as the native clients; JPEG frames arrive as binary WebSocket messages.
+const $ = id => document.getElementById(id);
+const view = $("view");
+let ws = null, state = "disconnected", wasConnected = false, busy = null, busyDetail = "", busyProg = -1;
+let frames = 0, rtt = 0, fps = 0, imgW = 16, imgH = 9, lastUrl = null;
+let touchMode = localStorage.touchMode !== "0";
+let token = localStorage.token || "";
+const logs = [], shown = [true, true, true];
+let lastLog = ["", 0];
+
+function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+
+function connect() {
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.binaryType = "blob";
+  ws.onopen = () => send({ t: "hello", token });
+  ws.onmessage = e => typeof e.data === "string" ? onJson(JSON.parse(e.data)) : onFrame(e.data);
+  ws.onclose = () => {
+    if (state !== "disconnected") { busy = "reloading"; busyProg = -1; busyDetail = ""; } // domain reload drops the socket
+    state = "disconnected";
+    render();
+    if (!$("login").style.display || $("login").style.display === "none") setTimeout(connect, 500);
+  };
+}
+
+function onFrame(blob) {
+  const url = URL.createObjectURL(blob);
+  view.onload = () => {
+    if (lastUrl) URL.revokeObjectURL(lastUrl);
+    lastUrl = url; imgW = view.naturalWidth; imgH = view.naturalHeight;
+    frames++; send({ t: "ack" });
+  };
+  view.src = url;
+}
+
+function onJson(m) {
+  switch (m.t) {
+    case "state": state = m.s; wasConnected = true; if (busy === "reloading") busy = null; break;
+    case "busy": busy = m.s || null; busyDetail = m.d || ""; busyProg = m.p; break;
+    case "pong": rtt = Date.now() / 1000 - m.ts; break;
+    case "error": $("login").style.display = "flex"; $("lerr").textContent = m.m; break;
+    case "sizes": {
+      const sel = $("size"); sel.innerHTML = "";
+      m.list.forEach((t, i) => sel.add(new Option(t, i)));
+      sel.value = m.sel; sel.style.display = m.list.length ? "" : "none";
+      break;
+    }
+    case "log": {
+      if (m.dom === lastLog[0] && m.n <= lastLog[1]) break; // history replayed after a reconnect
+      lastLog = [m.dom, m.n];
+      addLog(m.l, m.m, m.st);
+      break;
+    }
+  }
+  render();
+}
+
+function addLog(level, msg, stack) {
+  const div = document.createElement("div");
+  div.className = "log l" + level;
+  div.innerHTML = '<div class="m"></div><pre></pre>';
+  div.firstChild.textContent = msg; div.lastChild.textContent = stack || "";
+  div.onclick = () => div.classList.toggle("open");
+  div.hidden = !shown[level];
+  logs.push({ level, div });
+  const box = $("logs"), atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  box.appendChild(div);
+  if (logs.length > 1000) logs.shift().div.remove();
+  if (atBottom) box.scrollTop = box.scrollHeight;
+  counts();
+}
+
+function counts() {
+  const c = [0, 0, 0]; logs.forEach(l => c[l.level]++);
+  ["ℹ️", "⚠️", "⛔️"].forEach((icon, i) => $("f" + i).textContent = icon + " " + c[i]);
+  $("cbtn").textContent = c[2] ? "Consola (" + c[2] + ")" : "Consola";
+  $("cbtn").style.color = c[2] ? "#ff6b6b" : "";
+}
+
+const titles = { compiling: "Compilando scripts…", importing: "Importando assets…", reloading: "Recargando Unity…", working: "Cargando…" };
+function render() {
+  const connected = state !== "disconnected";
+  $("status").textContent = connected ? `${state} · ${fps} fps · ${Math.round(rtt * 1000)} ms` : "conectando…";
+  ["play", "pause", "step", "size"].forEach(id => $(id).disabled = !connected);
+  $("play").textContent = state === "editing" ? "▶︎" : "■";
+  $("touch").classList.toggle("on", touchMode);
+  const title = busy === "switching" ? (state === "editing" ? "Entrando en Play…" : "Saliendo de Play…") : titles[busy];
+  $("busy").style.display = title ? "block" : "none";
+  if (title) {
+    $("btitle").textContent = title; $("bdetail").textContent = busyDetail;
+    if (busyProg >= 0) $("prog").value = busyProg; else $("prog").removeAttribute("value");
+  }
+}
+
+setInterval(() => { fps = frames; frames = 0; send({ t: "ping", ts: Date.now() / 1000 }); render(); }, 1000);
+
+$("play").onclick = () => { send({ t: "cmd", c: state === "editing" ? "play" : "stop" }); busy = "switching"; render(); };
+$("pause").onclick = () => send({ t: "cmd", c: "pause" });
+$("step").onclick = () => send({ t: "cmd", c: "step" });
+$("size").onchange = e => send({ t: "size", b: +e.target.value });
+$("touch").onclick = () => { touchMode = !touchMode; localStorage.touchMode = touchMode ? "1" : "0"; render(); };
+$("cbtn").onclick = () => { const c = $("console"); c.style.display = c.style.display === "flex" ? "none" : "flex"; };
+$("clear").onclick = () => { logs.splice(0).forEach(l => l.div.remove()); counts(); };
+[0, 1, 2].forEach(i => $("f" + i).onclick = () => {
+  shown[i] = !shown[i]; $("f" + i).classList.toggle("on", shown[i]);
+  logs.forEach(l => { if (l.level === i) l.div.hidden = !shown[i]; });
+});
+$("tokok").onclick = () => { token = $("token").value; localStorage.token = token; $("login").style.display = "none"; connect(); };
+
+// Pointer position normalized to the letterboxed image, y down (what the server expects).
+function norm(e) {
+  const r = view.getBoundingClientRect(), s = Math.min(r.width / imgW, r.height / imgH);
+  const w = imgW * s, h = imgH * s;
+  const clamp = v => Math.min(Math.max(v, 0), 1);
+  return { x: clamp((e.clientX - r.left - (r.width - w) / 2) / w), y: clamp((e.clientY - r.top - (r.height - h) / 2) / h) };
+}
+
+const touchIds = new Map();
+function touchId(e) {
+  if (!touchIds.has(e.pointerId)) { let id = 0; while ([...touchIds.values()].includes(id)) id++; touchIds.set(e.pointerId, id); }
+  return touchIds.get(e.pointerId);
+}
+const isTouch = e => e.pointerType !== "mouse" || (touchMode && e.button <= 0 && !(e.buttons & 6));
+
+view.addEventListener("pointerdown", e => {
+  e.preventDefault(); view.focus();
+  try { view.setPointerCapture(e.pointerId); } catch {}
+  const p = norm(e);
+  if (isTouch(e)) send({ t: "touch", b: touchId(e), s: "began", x: p.x, y: p.y });
+  else { send({ t: "mouse", x: p.x, y: p.y }); send({ t: "btn", b: e.button === 2 ? 1 : e.button === 1 ? 2 : 0, d: true }); }
+});
+view.addEventListener("pointermove", e => {
+  const p = norm(e);
+  if (touchIds.has(e.pointerId)) send({ t: "touch", b: touchIds.get(e.pointerId), s: "moved", x: p.x, y: p.y });
+  else if (e.pointerType === "mouse" && !touchMode) send({ t: "mouse", x: p.x, y: p.y });
+});
+function pointerEnd(e, phase) {
+  const p = norm(e);
+  if (touchIds.has(e.pointerId)) { send({ t: "touch", b: touchIds.get(e.pointerId), s: phase, x: p.x, y: p.y }); touchIds.delete(e.pointerId); }
+  else if (e.pointerType === "mouse") send({ t: "btn", b: e.button === 2 ? 1 : e.button === 1 ? 2 : 0, d: false });
+}
+view.addEventListener("pointerup", e => pointerEnd(e, "ended"));
+view.addEventListener("pointercancel", e => pointerEnd(e, "canceled"));
+view.addEventListener("contextmenu", e => e.preventDefault());
+view.addEventListener("wheel", e => { e.preventDefault(); send({ t: "scroll", x: -e.deltaX, y: -e.deltaY }); }, { passive: false });
+
+// KeyboardEvent.code -> UnityEngine.InputSystem.Key names.
+const codeMap = {
+  Equal: "Equals", BracketLeft: "LeftBracket", BracketRight: "RightBracket", ArrowLeft: "LeftArrow", ArrowRight: "RightArrow",
+  ArrowUp: "UpArrow", ArrowDown: "DownArrow", ShiftLeft: "LeftShift", ShiftRight: "RightShift", ControlLeft: "LeftCtrl",
+  ControlRight: "RightCtrl", AltLeft: "LeftAlt", AltRight: "RightAlt", MetaLeft: "LeftMeta", MetaRight: "RightMeta",
+  NumpadAdd: "NumpadPlus", NumpadSubtract: "NumpadMinus", NumpadDecimal: "NumpadPeriod", NumpadEqual: "NumpadEquals",
+};
+const unityKey = code => codeMap[code] || (code.startsWith("Key") ? code.slice(3) : code);
+view.addEventListener("keydown", e => {
+  if (e.metaKey && e.code !== "MetaLeft" && e.code !== "MetaRight") return; // leave browser shortcuts alone
+  e.preventDefault();
+  if (!e.repeat) send({ t: "key", k: unityKey(e.code), d: true });
+  if (e.key.length === 1) send({ t: "text", s: e.key });
+});
+view.addEventListener("keyup", e => { e.preventDefault(); send({ t: "key", k: unityKey(e.code), d: false }); });
+view.addEventListener("blur", () => touchIds.clear());
+
+// Gamepad API (standard mapping) -> Unity GamepadButton bit order.
+const padBits = [12, 13, 14, 15, 3, 1, 0, 2, 10, 11, 4, 5, 9, 8];
+let lastPad = "";
+(function pollPad() {
+  const pad = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(p => p && p.mapping === "standard");
+  if (pad && state === "playing") {
+    let b = 0; padBits.forEach((btn, bit) => { if (pad.buttons[btn] && pad.buttons[btn].pressed) b |= 1 << bit; });
+    const a = pad.axes, r = v => Math.round(v * 100) / 100;
+    const m = { t: "pad", b, lx: r(a[0]), ly: r(-a[1]), rx: r(a[2]), ry: r(-a[3]), lt: r(pad.buttons[6].value), rt: r(pad.buttons[7].value) };
+    const key = JSON.stringify(m);
+    if (key !== lastPad) { lastPad = key; send(m); }
+  }
+  requestAnimationFrame(pollPad);
+})();
+
+counts(); render(); connect(); view.focus();
+</script>
+</body>
+</html>

@@ -60,6 +60,14 @@ struct ContentView: View {
         .disabled(!session.isConnected)
     }
 
+    private var sizePicker: some View {
+        Picker("Resolución", selection: Binding(get: { session.sizeIndex }, set: { session.selectSize($0) })) {
+            ForEach(Array(session.sizes.enumerated()), id: \.offset) { i, name in Text(name).tag(i) }
+        }
+        .disabled(session.sizes.isEmpty)
+        .help("Resolución del Game view")
+    }
+
     private var consoleButton: some View {
         let errors = session.logs.lazy.filter { $0.level == 2 }.count
         return Button { showConsole.toggle() } label: {
@@ -92,6 +100,7 @@ struct ContentView: View {
                 ToolbarItemGroup { controls() }
                 ToolbarItem { Text(status).monospacedDigit().foregroundStyle(.secondary) }
                 ToolbarItem { Toggle("Ratón = táctil", isOn: $touchMode).help("El clic izquierdo y el pellizco del trackpad llegan como toques") }
+                ToolbarItem { sizePicker.frame(maxWidth: 220) }
                 ToolbarItem { consoleButton }
                 ToolbarItem { Button("Desconectar", action: disconnect) }
             }
@@ -108,6 +117,7 @@ struct ContentView: View {
                     controls()
                     Text(status).font(.caption).monospacedDigit()
                     consoleButton.labelStyle(.iconOnly)
+                    Menu { sizePicker } label: { Image(systemName: "aspectratio") }
                     Button(action: disconnect) { Image(systemName: "xmark") }
                     Button { showOverlay = false } label: { Image(systemName: "chevron.up") }
                 }

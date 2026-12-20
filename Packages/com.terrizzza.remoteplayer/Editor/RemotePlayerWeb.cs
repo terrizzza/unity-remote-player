@@ -1,0 +1,187 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using UnityEditor;
+using UnityEngine;
+
+namespace Terrizzza.RemotePlayer
+{
+    // Web client: serves Web~/index.html on Port+1 and upgrades /ws to a WebSocket carrying the same JSON/JPEG messages.
+    static partial class RemotePlayerServer
+    {
+        static TcpListener webListener;
+        static string webPagePath;
+        public static string WebStatus { get; private set; } = "Stopped";
+
+        static void StartWeb(int port)
+        {
+            webPagePath = Path.Combine(UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(RemotePlayerServer).Assembly)?.resolvedPath ?? "", "Web~", "index.html");
+            try
+            {
+                webListener = new TcpListener(IPAddress.Any, port);
+                AllowRebindAfterReload(webListener.Server);
+                webListener.Start();
+                var l = webListener;
+                new Thread(() => WebAcceptLoop(l)) { IsBackground = true, Name = "RemotePlayer web" }.Start();
+                WebStatus = "http://<this Mac>:" + port;
+            }
+            catch (Exception e)
+            {
+                WebStatus = "Error: " + e.Message;
+                Debug.LogError("[RemotePlayer] Web: " + e.Message);
+            }
+        }
+
+        static void StopWeb()
+        {
+            try { webListener?.Stop(); } catch { }
+            webListener = null;
+            WebStatus = "Stopped";
+        }
+
+        static void WebAcceptLoop(TcpListener l)
+        {
+            while (true)
+            {
+                TcpClient tcp;
+                try { tcp = l.AcceptTcpClient(); } catch { return; }
+                if (!IsLocalNetwork(((IPEndPoint)tcp.Client.RemoteEndPoint).Address)) { tcp.Close(); continue; }
+                tcp.NoDelay = true;
+                new Thread(() => ServeHttp(tcp)) { IsBackground = true, Name = "RemotePlayer http" }.Start();
+            }
+        }
+
+        static void ServeHttp(TcpClient tcp)
+        {
+            try
+            {
+                var stream = tcp.GetStream();
+                string request = ReadHeaders(stream);
+                var lines = request.Split(new[] { "\r\n" }, StringSplitOptions.None);
+                var parts = lines[0].Split(' ');
+                string path = parts.Length > 1 ? parts[1] : "/";
+                string wsKey = null;
+                foreach (var line in lines)
+                    if (line.StartsWith("Sec-WebSocket-Key:", StringComparison.OrdinalIgnoreCase)) wsKey = line.Substring(18).Trim();
+
+                if (path == "/ws" && wsKey != null)
+                {
+                    string accept = Convert.ToBase64String(SHA1.Create().ComputeHash(Encoding.ASCII.GetBytes(wsKey + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
+                    var hs = Encoding.ASCII.GetBytes("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accept + "\r\n\r\n");
+                    stream.Write(hs, 0, hs.Length);
+                    WsReadLoop(new Client(tcp) { Ws = true });
+                    return;
+                }
+                bool page = path == "/" || path.StartsWith("/?") || path == "/index.html";
+                byte[] body = page && File.Exists(webPagePath) ? File.ReadAllBytes(webPagePath) : Encoding.UTF8.GetBytes("Not found");
+                string head = (page ? "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8" : "HTTP/1.1 404 Not Found\r\nContent-Type: text/plain")
+                    + "\r\nCache-Control: no-store\r\nContent-Length: " + body.Length + "\r\nConnection: close\r\n\r\n";
+                var h = Encoding.ASCII.GetBytes(head);
+                stream.Write(h, 0, h.Length);
+                stream.Write(body, 0, body.Length);
+            }
+            catch { }
+            try { tcp.Close(); } catch { }
+        }
+
+        static string ReadHeaders(NetworkStream s)
+        {
+            var sb = new StringBuilder();
+            var b = new byte[1];
+            while (sb.Length < 8192)
+            {
+                if (s.Read(b, 0, 1) <= 0) throw new Exception("closed");
+                sb.Append((char)b[0]);
+                if (sb.Length >= 4 && sb[sb.Length - 1] == '\n' && sb[sb.Length - 2] == '\r' && sb[sb.Length - 3] == '\n' && sb[sb.Length - 4] == '\r') break;
+            }
+            return sb.ToString();
+        }
+
+        static void WsReadLoop(Client c)
+        {
+            var stream = c.Tcp.GetStream();
+            var head = new byte[2];
+            var mask = new byte[4];
+            bool authed = false;
+            try
+            {
+                while (true)
+                {
+                    ReadExact(stream, head, 2);
+                    int opcode = head[0] & 0x0F;
+                    long len = head[1] & 0x7F;
+                    if (len == 126) { var e = new byte[2]; ReadExact(stream, e, 2); len = (e[0] << 8) | e[1]; }
+                    else if (len == 127) { var e = new byte[8]; ReadExact(stream, e, 8); len = 0; for (int i = 0; i < 8; i++) len = (len << 8) | e[i]; }
+                    if (len > 65536 || (head[1] & 0x80) == 0) return; // clients must mask; cap size like the TCP path
+                    ReadExact(stream, mask, 4);
+                    var payload = new byte[len];
+                    ReadExact(stream, payload, (int)len);
+                    for (int i = 0; i < payload.Length; i++) payload[i] ^= mask[i & 3];
+                    if (opcode == 8) return;
+                    // shortcut: assumes unfragmented frames, which browsers use for small messages like ours.
+                    if (opcode == 1 && !HandleIncoming(c, payload, ref authed)) return;
+                }
+            }
+            catch { }
+            finally { c.Close(); }
+        }
+
+        static byte[] WsHeader(int opcode, int len)
+        {
+            if (len < 126) return new[] { (byte)(0x80 | opcode), (byte)len };
+            if (len < 65536) return new[] { (byte)(0x80 | opcode), (byte)126, (byte)(len >> 8), (byte)len };
+            var h = new byte[10];
+            h[0] = (byte)(0x80 | opcode);
+            h[1] = 127;
+            for (int i = 0; i < 8; i++) h[9 - i] = (byte)((long)len >> (8 * i));
+            return h;
+        }
+
+        // Game view size list (the Game view's resolution dropdown), via reflection on internal GameViewSizes.
+        static int lastSizeSel = -2;
+        static readonly PropertyInfo selectedSizeProp = gameViewType?.GetProperty("selectedSizeIndex", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+        static readonly MethodInfo sizeCallback = gameViewType?.GetMethod("SizeSelectionCallback", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+
+        static object CurrentSizeGroup()
+        {
+            var sizesType = editorAsm.GetType("UnityEditor.GameViewSizes");
+            var instance = typeof(ScriptableSingleton<>).MakeGenericType(sizesType).GetProperty("instance").GetValue(null);
+            return sizesType.GetProperty("currentGroup").GetValue(instance);
+        }
+
+        static int SelectedSize()
+        {
+            try { return gameView != null && selectedSizeProp != null ? (int)selectedSizeProp.GetValue(gameView) : -1; } catch { return -1; }
+        }
+
+        static void SendSizes(int sel)
+        {
+            lastSizeSel = sel;
+            string[] list = Array.Empty<string>();
+            try
+            {
+                var group = CurrentSizeGroup();
+                list = (string[])group.GetType().GetMethod("GetDisplayTexts").Invoke(group, null);
+            }
+            catch (Exception e) { Debug.LogWarning("[RemotePlayer] Game view sizes unavailable: " + e.Message); }
+            client?.SendJson(JsonUtility.ToJson(new SizesMsg { list = list, sel = sel }));
+        }
+
+        static void SelectSize(int index)
+        {
+            if (gameView == null || index < 0) return;
+            try
+            {
+                if (sizeCallback != null) sizeCallback.Invoke(gameView, new object[] { index, null });
+                else selectedSizeProp?.SetValue(gameView, index);
+                gameView.Repaint();
+            }
+            catch (Exception e) { Debug.LogWarning("[RemotePlayer] Could not change Game view size: " + e.Message); }
+        }
+    }
+}

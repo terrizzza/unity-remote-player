@@ -38,8 +38,16 @@ namespace Terrizzza.RemotePlayer
         public float p = -1;
     }
 
+    [Serializable]
+    class SizesMsg
+    {
+        public string t = "sizes";
+        public string[] list;
+        public int sel;
+    }
+
     [InitializeOnLoad]
-    static class RemotePlayerServer
+    static partial class RemotePlayerServer
     {
         const int MaxFramesInFlight = 2;
 
@@ -103,6 +111,7 @@ namespace Terrizzza.RemotePlayer
                 new Thread(() => AcceptLoop(l)) { IsBackground = true, Name = "RemotePlayer accept" }.Start();
                 new Thread(() => TickLoop(l)) { IsBackground = true, Name = "RemotePlayer tick" }.Start();
                 Status = "Listening on port " + RemotePlayerSettings.Port;
+                StartWeb(RemotePlayerSettings.Port + 1);
             }
             catch (Exception e)
             {
@@ -126,6 +135,7 @@ namespace Terrizzza.RemotePlayer
         {
             try { listener?.Stop(); } catch { }
             listener = null;
+            StopWeb();
             client?.Close();
             client = null;
             Status = "Stopped";
@@ -179,26 +189,32 @@ namespace Terrizzza.RemotePlayer
                     if (len < 1 || len > 65536) return;
                     var payload = new byte[len - 1];
                     ReadExact(stream, payload, payload.Length);
-                    if (header[4] != 1) continue;
-                    var m = JsonUtility.FromJson<Msg>(Encoding.UTF8.GetString(payload));
-                    if (!authed)
-                    {
-                        if (m.t != "hello" || (m.token ?? "") != RemotePlayerSettings.CachedToken)
-                        {
-                            c.SendJson("{\"t\":\"error\",\"m\":\"bad token\"}");
-                            return;
-                        }
-                        authed = true;
-                        inbox.Enqueue(new Msg { t = "_connected", ts = c.Id });
-                        continue;
-                    }
-                    if (m.t == "ack") Interlocked.Decrement(ref c.InFlight);
-                    else if (m.t == "ping") c.SendJson("{\"t\":\"pong\",\"ts\":" + m.ts.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "}");
-                    else { m.ts = c.Id; inbox.Enqueue(m); }
+                    if (header[4] == 1 && !HandleIncoming(c, payload, ref authed)) return;
                 }
             }
             catch { }
             finally { c.Close(); }
+        }
+
+        /// One JSON message from a viewer (TCP or WebSocket). Returns false when the connection must close.
+        static bool HandleIncoming(Client c, byte[] payload, ref bool authed)
+        {
+            var m = JsonUtility.FromJson<Msg>(Encoding.UTF8.GetString(payload));
+            if (!authed)
+            {
+                if (m.t != "hello" || (m.token ?? "") != RemotePlayerSettings.CachedToken)
+                {
+                    c.SendJson("{\"t\":\"error\",\"m\":\"bad token\"}");
+                    return false;
+                }
+                authed = true;
+                inbox.Enqueue(new Msg { t = "_connected", ts = c.Id });
+                return true;
+            }
+            if (m.t == "ack") Interlocked.Decrement(ref c.InFlight);
+            else if (m.t == "ping") c.SendJson("{\"t\":\"pong\",\"ts\":" + m.ts.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "}");
+            else { m.ts = c.Id; inbox.Enqueue(m); }
+            return true;
         }
 
         static void ReadExact(NetworkStream s, byte[] buf, int n)
@@ -254,6 +270,8 @@ namespace Terrizzza.RemotePlayer
             }
             if (client == null) return;
             UpdateBusy();
+            int sel = SelectedSize();
+            if (sel != lastSizeSel) SendSizes(sel);
 
             string state = !EditorApplication.isPlaying ? "editing" : EditorApplication.isPaused ? "paused" : "playing";
             if (EditorApplication.isPlayingOrWillChangePlaymode != EditorApplication.isPlaying) state = "switching";
@@ -282,7 +300,9 @@ namespace Terrizzza.RemotePlayer
             int h = Math.Max(1, src.height * w / src.width);
             var tmp = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             // The Game view texture is stored top-down; flip while scaling so the JPEG is upright.
+            var prevActive = RenderTexture.active;
             Graphics.Blit(src, tmp, new Vector2(1, -1), new Vector2(0, 1));
+            RenderTexture.active = prevActive; // Blit leaves tmp active; releasing it then logs a warning
             var target = client;
             int q = quality;
             readbackPending = true;
@@ -326,6 +346,7 @@ namespace Terrizzza.RemotePlayer
                 client = c;
                 lastState = null;
                 lastBusy = "";
+                lastSizeSel = -2;
                 foreach (var log in logs) c.SendJson(JsonUtility.ToJson(log));
                 Application.runInBackground = true;
                 return;
@@ -338,6 +359,9 @@ namespace Terrizzza.RemotePlayer
                     else if (m.c == "stop") EditorApplication.isPlaying = false;
                     else if (m.c == "pause") EditorApplication.isPaused = !EditorApplication.isPaused;
                     else if (m.c == "step") EditorApplication.Step();
+                    break;
+                case "size":
+                    SelectSize(m.b);
                     break;
                 default:
                     if (EditorApplication.isPlaying) RemoteInput.Handle(m, lastW, lastH);
@@ -353,6 +377,7 @@ namespace Terrizzza.RemotePlayer
             static readonly ConcurrentDictionary<int, Client> all = new ConcurrentDictionary<int, Client>();
             public readonly int Id = Interlocked.Increment(ref nextId);
             public readonly TcpClient Tcp;
+            public bool Ws; // WebSocket framing instead of the native [len][type] framing
             public int InFlight;
             public volatile bool Closed;
             readonly object sendLock = new object();
@@ -366,13 +391,14 @@ namespace Terrizzza.RemotePlayer
             {
                 if (Closed) return;
                 int len = payload.Length + 1;
-                var header = new byte[] { (byte)(len >> 24), (byte)(len >> 16), (byte)(len >> 8), (byte)len, type };
+                var header = Ws ? WsHeader(type == 2 ? 2 : 1, payload.Length)
+                    : new byte[] { (byte)(len >> 24), (byte)(len >> 16), (byte)(len >> 8), (byte)len, type };
                 try
                 {
                     lock (sendLock)
                     {
                         var s = Tcp.GetStream();
-                        s.Write(header, 0, 5);
+                        s.Write(header, 0, header.Length);
                         s.Write(payload, 0, payload.Length);
                     }
                 }

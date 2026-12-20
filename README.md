@@ -23,6 +23,10 @@ Para el input el juego debe usar el **Input System** (`com.unity.inputsystem`), 
 
 > ⚠️ El **Input Manager antiguo** (`Input.GetKey`, `Input.touches`, `Input.acceleration`…) **no se puede inyectar**. Lo que lea por esa vía no recibirá nada del cliente.
 
+## Cliente web (sin instalar nada)
+
+El paquete también sirve una página en el puerto siguiente al del servidor: **http://<IP>:47801** (la IP de tu Mac con Unity; *Tools › Remote Player* la muestra). Funciona en Safari, Chrome, el navegador de Orca y Safari del iPhone/iPad: imagen del juego, Play/Pause/Stop, resolución del Game view, consola, avisos de carga, teclado, ratón, multitáctil, rueda y mando (Gamepad API). Igual que el TCP, solo acepta IPs privadas y pide el token si lo has puesto.
+
 ## App macOS
 
 ```
@@ -33,7 +37,7 @@ open "build/Build/Products/Release/Unity Remote Player.app"
 
 Va firmada ad-hoc. Si macOS la bloquea al abrirla la primera vez: clic derecho › Abrir, o `xattr -dr com.apple.quarantine "Unity Remote Player.app"`. La primera conexión a la LAN puede pedir permiso de *Red local*: acéptalo.
 
-Uso: escribe la IP del Mac con Unity (recuerda la última; por defecto `<IP>`) y pulsa **Conectar**. En la barra tienes Play/Stop, Pause, Step, el estado del editor y la lectura fps · RTT. Con la ventana enfocada se envían teclado y ratón. **Ratón = táctil** (activado por defecto) convierte el clic izquierdo en un toque y el pellizco del trackpad en dos toques, pensado para juegos móviles. Desactívalo para mandar ratón normal. Un mando conectado al Mac llega como Gamepad.
+Uso: escribe la IP del Mac con Unity (recuerda la última; por defecto `<IP>`) y pulsa **Conectar**. En la barra tienes Play/Stop, Pause, Step, la resolución del Game view (la misma lista que su desplegable), la consola de Unity, el estado del editor y la lectura fps · RTT. Con la ventana enfocada se envían teclado y ratón. **Ratón = táctil** (activado por defecto) convierte el clic izquierdo en un toque y el pellizco del trackpad en dos toques, pensado para juegos móviles. Desactívalo para mandar ratón normal. Un mando conectado al Mac llega como Gamepad.
 
 ## App iPhone / iPad
 
@@ -66,6 +70,7 @@ Prueba sin app: `python3 tools/protocol_test.py <ip>` comprueba stream, Play/Pau
 Native remote player for the Unity Editor over your LAN/VPN. It streams the Game view only and sends input back.
 
 - **Unity package**: Package Manager → *Add package from git URL* → `https://github.com/<user>/<repo>.git?path=/Packages/com.terrizzza.remoteplayer`. Settings live in **Tools › Remote Player** (default port 47800, optional token).
+- **Web client**: open `http://<editor-mac-ip>:47801` in any browser (same features, nothing to install).
 - **macOS app**: build the `RemotePlayerMac` scheme from `Client/UnityRemotePlayer.xcodeproj` (ad-hoc signed). Enter the Editor Mac's IP and connect.
 - **iOS app**: run the `RemotePlayeriOS` scheme on a device (automatic signing).
 
