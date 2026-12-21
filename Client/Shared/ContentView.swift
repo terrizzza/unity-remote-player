@@ -9,7 +9,7 @@ struct RemotePlayerApp: App {
 
 struct ContentView: View {
     @StateObject private var session = RemoteSession()
-    @AppStorage("host") private var host = "<IP>"
+    @AppStorage("host") private var host = ""
     @AppStorage("port") private var port = 47800
     @AppStorage("token") private var token = ""
     @AppStorage("touchMode") private var touchMode = true
@@ -38,7 +38,7 @@ struct ContentView: View {
             TextField("Puerto", value: $port, format: .number.grouping(.never))
             SecureField("Token (opcional)", text: $token)
             if let e = session.error { Text(e).foregroundStyle(.red) }
-            Button("Conectar", action: connect).keyboardShortcut(.defaultAction)
+            Button("Conectar", action: connect).keyboardShortcut(.defaultAction).disabled(host.trimmingCharacters(in: .whitespaces).isEmpty)
         }
         .padding()
         .frame(maxWidth: 420)
