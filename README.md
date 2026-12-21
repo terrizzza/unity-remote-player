@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://pocketdunk.terrizzza.com"><img src=".github/pocket-dunk-banner.png" width="640" alt="Pocket Dunk: Infinite Basketball"></a><br>
+  <a href="https://pocketdunk.terrizzza.com"><img src=".github/pocket-dunk-firma.png" width="600" alt="Pocket Dunk: Infinite Basketball"></a><br>
   <sub>Creado por el autor de <b>Pocket Dunk</b>, hecho con Unity · <a href="https://pocketdunk.terrizzza.com"><b>pocketdunk.terrizzza.com</b></a></sub>
 </p>
 
@@ -157,7 +157,7 @@ Play and control the **Unity Editor** from another device on your network: brows
 ---
 
 <p align="center">
-  <a href="https://pocketdunk.terrizzza.com"><img src=".github/pocket-dunk-banner.png" width="640" alt="Pocket Dunk: Infinite Basketball"></a><br>
+  <a href="https://pocketdunk.terrizzza.com"><img src=".github/pocket-dunk-firma.png" width="600" alt="Pocket Dunk: Infinite Basketball"></a><br>
   <b>¿Te ha servido? Prueba Pocket Dunk, gratis en iOS y Android → <a href="https://pocketdunk.terrizzza.com">pocketdunk.terrizzza.com</a></b><br>
   <sub>Found it useful? Try Pocket Dunk, free on iOS and Android → <a href="https://pocketdunk.terrizzza.com">pocketdunk.terrizzza.com</a></sub>
 </p>
