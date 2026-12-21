@@ -27,6 +27,12 @@ Para el input el juego debe usar el **Input System** (`com.unity.inputsystem`), 
 
 El paquete también sirve una página en el puerto siguiente al del servidor: **http://<IP>:47801** (la IP de tu Mac con Unity; *Tools › Remote Player* la muestra). Funciona en Safari, Chrome, el navegador de Orca y Safari del iPhone/iPad: imagen del juego, Play/Pause/Stop, resolución del Game view, consola, avisos de carga, teclado, ratón, multitáctil, rueda y mando (Gamepad API). Igual que el TCP, solo acepta IPs privadas y pide el token si lo has puesto.
 
+## Con el Mac bloqueado
+
+Unity solo refresca assets al recuperar el foco. Sin foco, el paquete hace `AssetDatabase.Refresh` cada pocos segundos (fuera de Play), así que los cambios en scripts se compilan solos aunque el Mac esté bloqueado, y evita que App Nap frene al Editor. Los clientes muestran «Compilando scripts…» con su progreso por assembly y «Errores de compilación» con el primero; si pulsas Play mientras compila, entra en Play al terminar. El menú *Editor* (web) y el martillo (apps) permiten refrescar, guardar todo, recompilar y reiniciar Unity.
+
+Para agentes, solo desde el propio Mac: `curl localhost:47801/control/status` (estado en JSON) y `/control/refresh`, `save`, `recompile`, `play`, `stop`, `restart` (guarda y reabre el proyecto) o `quit` (guarda y cierra).
+
 ## App macOS
 
 ```

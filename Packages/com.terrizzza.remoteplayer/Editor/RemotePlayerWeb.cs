@@ -77,16 +77,29 @@ namespace Terrizzza.RemotePlayer
                     WsReadLoop(new Client(tcp) { Ws = true });
                     return;
                 }
+                // Localhost-only control for agents: /control/status, /control/<refresh|save|recompile|restart|quit|play|stop>.
+                if (path.StartsWith("/control/") && IPAddress.IsLoopback(((IPEndPoint)tcp.Client.RemoteEndPoint).Address))
+                {
+                    string cmd = path.Substring(9);
+                    if (cmd != "status") inbox.Enqueue(new Msg { t = "_ctl", c = cmd });
+                    Reply(stream, "200 OK", "application/json", Encoding.UTF8.GetBytes(cmd == "status" ? statusJson : "{\"ok\":true}"));
+                    tcp.Close();
+                    return;
+                }
                 bool page = path == "/" || path.StartsWith("/?") || path == "/index.html";
                 byte[] body = page && File.Exists(webPagePath) ? File.ReadAllBytes(webPagePath) : Encoding.UTF8.GetBytes("Not found");
-                string head = (page ? "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8" : "HTTP/1.1 404 Not Found\r\nContent-Type: text/plain")
-                    + "\r\nCache-Control: no-store\r\nContent-Length: " + body.Length + "\r\nConnection: close\r\n\r\n";
-                var h = Encoding.ASCII.GetBytes(head);
-                stream.Write(h, 0, h.Length);
-                stream.Write(body, 0, body.Length);
+                Reply(stream, page ? "200 OK" : "404 Not Found", page ? "text/html; charset=utf-8" : "text/plain", body);
             }
             catch { }
             try { tcp.Close(); } catch { }
+        }
+
+        static void Reply(NetworkStream stream, string status, string type, byte[] body)
+        {
+            var h = Encoding.ASCII.GetBytes("HTTP/1.1 " + status + "\r\nContent-Type: " + type
+                + "\r\nCache-Control: no-store\r\nContent-Length: " + body.Length + "\r\nConnection: close\r\n\r\n");
+            stream.Write(h, 0, h.Length);
+            stream.Write(body, 0, body.Length);
         }
 
         static string ReadHeaders(NetworkStream s)

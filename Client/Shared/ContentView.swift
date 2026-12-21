@@ -56,6 +56,13 @@ struct ContentView: View {
             .help("Play / Stop")
             Button { session.command("pause") } label: { Image(systemName: "pause.fill") }.help("Pause")
             Button { session.command("step") } label: { Image(systemName: "forward.frame.fill") }.help("Step")
+            Menu {
+                Button("Refrescar assets") { session.command("refresh") }
+                Button("Guardar todo") { session.command("save") }
+                Button("Recompilar") { session.command("recompile") }
+                Button("Reiniciar Unity") { session.command("restart") }
+            } label: { Image(systemName: "hammer") }
+            .help("Acciones del Editor")
         }
         .disabled(!session.isConnected)
     }

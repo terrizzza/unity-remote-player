@@ -92,6 +92,7 @@ namespace Terrizzza.RemotePlayer
             EditorApplication.quitting += Stop;
             EditorApplication.update += Tick;
             EditorApplication.playModeStateChanged += _ => Application.runInBackground = true;
+            InitEditorControl();
             Restart();
         }
 
@@ -245,21 +246,23 @@ namespace Terrizzza.RemotePlayer
 
         static void UpdateBusy()
         {
-            string busy = EditorApplication.isCompiling ? "compiling"
-                : EditorApplication.isUpdating ? "importing"
-                : EditorApplication.isPlayingOrWillChangePlaymode != EditorApplication.isPlaying ? "switching" : null;
-            string detail = null;
-            float progress = -1;
-            foreach (var item in Progress.EnumerateItems())
-            {
-                if (item.running) { detail = item.name; progress = item.indefinite ? -1 : item.progress; busy = busy ?? "working"; break; }
-            }
+            var (busy, detail, progress) = CompileState();
+            if (busy == null || busy == "errors")
+                busy = EditorApplication.isUpdating ? "importing"
+                    : EditorApplication.isPlayingOrWillChangePlaymode != EditorApplication.isPlaying ? "switching" : busy;
+            if (detail == null)
+                foreach (var item in Progress.EnumerateItems())
+                {
+                    if (item.running) { detail = item.name; progress = item.indefinite ? -1 : item.progress; busy = busy ?? "working"; break; }
+                }
+            if (PendingPlay) detail = (detail == null ? "" : detail + " · ") + "Play al terminar";
             double now = EditorApplication.timeSinceStartup;
             if (busy != lastBusy || (busy != null && now - lastBusySent > 0.25)) SendBusy(busy, detail, progress);
         }
 
         static void Tick()
         {
+            EditorControlTick();
             while (inbox.TryDequeue(out var m)) Handle(m);
             if (client != null && client.Closed) { client = null; RemoteInput.ReleaseAll(); }
             while (pendingLogs.TryDequeue(out var log))
@@ -351,13 +354,13 @@ namespace Terrizzza.RemotePlayer
                 Application.runInBackground = true;
                 return;
             }
+            if (m.t == "_ctl") { EditorCommand(m.c); return; } // localhost control endpoint
             if (client == null || client.Id != (int)m.ts) return;
             switch (m.t)
             {
                 case "cmd":
-                    if (m.c == "play") EditorApplication.isPlaying = true;
-                    else if (m.c == "stop") EditorApplication.isPlaying = false;
-                    else if (m.c == "pause") EditorApplication.isPaused = !EditorApplication.isPaused;
+                    if (EditorCommand(m.c)) break;
+                    if (m.c == "pause") EditorApplication.isPaused = !EditorApplication.isPaused;
                     else if (m.c == "step") EditorApplication.Step();
                     break;
                 case "size":

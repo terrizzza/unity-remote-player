@@ -70,6 +70,7 @@ struct BusyOverlay: View {
         case "switching": session.editorState == "editing" ? "Entrando en Play…" : "Saliendo de Play…"
         case "reloading": "Recargando Unity…"
         case "working": "Cargando…"
+        case "errors": "⛔️ Errores de compilación"
         default: nil
         }
     }
@@ -77,7 +78,9 @@ struct BusyOverlay: View {
     var body: some View {
         if let title {
             VStack(spacing: 10) {
-                if let p = session.busyProgress { ProgressView(value: p).frame(width: 220) } else { ProgressView() }
+                if session.busy != "errors" {
+                    if let p = session.busyProgress { ProgressView(value: p).frame(width: 220) } else { ProgressView() }
+                }
                 Text(title).font(.headline)
                 if let d = session.busyDetail, !d.isEmpty { Text(d).font(.caption).foregroundStyle(.secondary) }
             }

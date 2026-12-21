@@ -44,6 +44,7 @@
   <button id="pause" title="Pause">❚❚</button>
   <button id="step" title="Step">▶︎❚</button>
   <select id="size" title="Resolución del Game view"></select>
+  <select id="ed" title="Acciones del Editor"><option value="">Editor…</option><option value="refresh">Refrescar assets</option><option value="save">Guardar todo</option><option value="recompile">Recompilar</option><option value="restart">Reiniciar Unity</option></select>
   <button id="touch" title="El ratón llega como toques">Ratón = táctil</button>
   <span id="status">conectando…</span>
   <button id="cbtn">Consola</button>
@@ -138,17 +139,18 @@ function counts() {
   $("cbtn").style.color = c[2] ? "#ff6b6b" : "";
 }
 
-const titles = { compiling: "Compilando scripts…", importing: "Importando assets…", reloading: "Recargando Unity…", working: "Cargando…" };
+const titles = { compiling: "Compilando scripts…", importing: "Importando assets…", reloading: "Recargando Unity…", working: "Cargando…", errors: "⛔️ Errores de compilación" };
 function render() {
   const connected = state !== "disconnected";
   $("status").textContent = connected ? `${state} · ${fps} fps · ${Math.round(rtt * 1000)} ms` : "conectando…";
-  ["play", "pause", "step", "size"].forEach(id => $(id).disabled = !connected);
+  ["play", "pause", "step", "size", "ed"].forEach(id => $(id).disabled = !connected);
   $("play").textContent = state === "editing" ? "▶︎" : "■";
   $("touch").classList.toggle("on", touchMode);
   const title = busy === "switching" ? (state === "editing" ? "Entrando en Play…" : "Saliendo de Play…") : titles[busy];
   $("busy").style.display = title ? "block" : "none";
   if (title) {
     $("btitle").textContent = title; $("bdetail").textContent = busyDetail;
+    $("prog").style.display = busy === "errors" ? "none" : "";
     if (busyProg >= 0) $("prog").value = busyProg; else $("prog").removeAttribute("value");
   }
 }
@@ -158,6 +160,7 @@ setInterval(() => { fps = frames; frames = 0; send({ t: "ping", ts: Date.now() /
 $("play").onclick = () => { send({ t: "cmd", c: state === "editing" ? "play" : "stop" }); busy = "switching"; render(); };
 $("pause").onclick = () => send({ t: "cmd", c: "pause" });
 $("step").onclick = () => send({ t: "cmd", c: "step" });
+$("ed").onchange = e => { send({ t: "cmd", c: e.target.value }); e.target.value = ""; };
 $("size").onchange = e => send({ t: "size", b: +e.target.value });
 $("touch").onclick = () => { touchMode = !touchMode; localStorage.touchMode = touchMode ? "1" : "0"; render(); };
 $("cbtn").onclick = () => { const c = $("console"); c.style.display = c.style.display === "flex" ? "none" : "flex"; };
