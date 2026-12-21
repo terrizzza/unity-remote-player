@@ -96,19 +96,20 @@ struct ContentView: View {
 
     #if os(macOS)
     private var stream: some View {
-        VSplitView {
+        HSplitView {
             StreamView(session: session, image: session.image, touchMode: touchMode)
                 .overlay { BusyOverlay(session: session) }
                 .frame(minWidth: 320, minHeight: 200)
-            if showConsole { ConsoleView(session: session).frame(minHeight: 120, idealHeight: 220) }
+            if showConsole { ConsoleView(session: session).frame(minWidth: 260, idealWidth: 380) }
         }
             .navigationTitle(host)
             .toolbar {
                 ToolbarItemGroup { controls() }
+                // Next to the controls so it never falls into the toolbar overflow on narrow windows.
+                ToolbarItem { consoleButton.labelStyle(.iconOnly) }
                 ToolbarItem { Text(status).monospacedDigit().foregroundStyle(.secondary) }
                 ToolbarItem { Toggle("Ratón = táctil", isOn: $touchMode).help("El clic izquierdo y el pellizco del trackpad llegan como toques") }
                 ToolbarItem { sizePicker.frame(maxWidth: 220) }
-                ToolbarItem { consoleButton }
                 ToolbarItem { Button("Desconectar", action: disconnect) }
             }
     }
