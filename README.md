@@ -1,3 +1,8 @@
+<p align="center">
+  <a href="https://pocketdunk.terrizzza.com"><img src=".github/pocket-dunk-banner.png" width="640" alt="Pocket Dunk: Infinite Basketball"></a><br>
+  <sub>Creado por el autor de <b>Pocket Dunk</b>, hecho con Unity · <a href="https://pocketdunk.terrizzza.com"><b>pocketdunk.terrizzza.com</b></a></sub>
+</p>
+
 # Unity Remote Player
 
 Juega y controla el **Editor de Unity** desde otro dispositivo de tu red: navegador, Mac, iPhone o iPad. Solo envía la imagen del Game view y recibe el input (teclado, ratón, multitáctil, mando y sensores). Nada de compartir pantalla.
@@ -148,3 +153,11 @@ Play and control the **Unity Editor** from another device on your network: brows
 ## Licencia / License
 
 [MIT](LICENSE)
+
+---
+
+<p align="center">
+  <a href="https://pocketdunk.terrizzza.com"><img src=".github/pocket-dunk-banner.png" width="640" alt="Pocket Dunk: Infinite Basketball"></a><br>
+  <b>¿Te ha servido? Prueba Pocket Dunk, gratis en iOS y Android → <a href="https://pocketdunk.terrizzza.com">pocketdunk.terrizzza.com</a></b><br>
+  <sub>Found it useful? Try Pocket Dunk, free on iOS and Android → <a href="https://pocketdunk.terrizzza.com">pocketdunk.terrizzza.com</a></sub>
+</p>
