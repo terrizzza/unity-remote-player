@@ -48,7 +48,26 @@ O añade esta línea a `Packages/manifest.json`, dentro de `"dependencies"`:
 http://<IP-del-ordenador-con-Unity>:47801
 ```
 
-Listo: imagen del juego, Play/Pause/Stop/Step, resolución del Game view, consola de Unity y todo el input.
+Listo: imagen del juego, Play/Pause/Stop/Step, resolución del Game view, consola de Unity y todo el input. Es la misma interfaz en Windows, macOS, Linux, iPhone, iPad y Android.
+
+**Como app de escritorio** (ventana propia, sin barra del navegador), en Windows o macOS:
+
+```sh
+# Windows (Edge viene instalado)
+msedge --app=http://<IP>:47801
+# macOS
+open -na "Google Chrome" --args --app=http://<IP>:47801
+```
+
+## Añadir botones a la barra
+
+La barra se monta con módulos en `Packages/com.terrizzza.remoteplayer/Web~/index.html` (sección *Toolbar modules*). Un botón nuevo es una línea:
+
+```js
+tool("right", button("guardar", "Guardar todo", icons.editor, () => send({ t: "cmd", c: "save" })));
+```
+
+`tool(lado, elemento, update?)` lo coloca a la izquierda o a la derecha; `update({ connected, state, touchMode })` se llama en cada refresco. También hay `menu(...)` para desplegables y `window.RP` con lo mismo para scripts externos.
 
 ## Ajustes
 
@@ -112,7 +131,7 @@ Prueba sin clientes: `python3 tools/protocol_test.py <ip> [puerto] [token]`.
 
 | Síntoma | Solución |
 |---|---|
-| No conecta | Misma red, IP de *Tools › Remote Player*, cortafuegos de macOS permitiendo a Unity conexiones entrantes. |
+| No conecta | Misma red, IP de *Tools › Remote Player*, el cortafuegos (macOS o Windows) debe permitir a Unity conexiones entrantes. |
 | Se ve, pero el input no hace nada | Input System instalado y *Active Input Handling* en *Input System* o *Both*. |
 | Pide token | Pon el mismo que en *Tools › Remote Player* o déjalo vacío en ambos. |
 | Imagen negra | Debe existir un Game view (si no hay, el paquete lo abre). |
