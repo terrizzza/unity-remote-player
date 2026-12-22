@@ -103,14 +103,17 @@ struct ContentView: View {
             if showConsole { ConsoleView(session: session).frame(minWidth: 260, idealWidth: 380) }
         }
             .navigationTitle(host)
+            .navigationSubtitle(status)
             .toolbar {
+                // Icons only: text items overflowed into ">>" on normal window widths.
                 ToolbarItemGroup { controls() }
-                // Next to the controls so it never falls into the toolbar overflow on narrow windows.
                 ToolbarItem { consoleButton.labelStyle(.iconOnly) }
-                ToolbarItem { Text(status).monospacedDigit().foregroundStyle(.secondary) }
-                ToolbarItem { Toggle("Ratón = táctil", isOn: $touchMode).help("El clic izquierdo y el pellizco del trackpad llegan como toques") }
-                ToolbarItem { sizePicker.frame(maxWidth: 220) }
-                ToolbarItem { Button("Desconectar", action: disconnect) }
+                ToolbarItem {
+                    Toggle(isOn: $touchMode) { Label("Ratón = táctil", systemImage: "hand.tap") }
+                        .help("Ratón = táctil: el clic izquierdo y el pellizco del trackpad llegan como toques")
+                }
+                ToolbarItem { Menu { sizePicker.pickerStyle(.inline) } label: { Label("Resolución", systemImage: "aspectratio") }.help("Resolución del Game view") }
+                ToolbarItem { Button(action: disconnect) { Label("Desconectar", systemImage: "xmark.circle") }.help("Desconectar") }
             }
     }
     #else
