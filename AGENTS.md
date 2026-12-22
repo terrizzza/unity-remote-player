@@ -1,13 +1,13 @@
 # Instructions for AI agents
 
-The user wants Unity Remote Player set up in **their** Unity project. Work in the user's Unity project (the folder with `Assets/`, `Packages/manifest.json` and `ProjectSettings/`), not in this repo. Ask for its path if you are not in it.
+The user wants Remote Player for Unity set up in **their** Unity project. Work in the user's Unity project (the folder with `Assets/`, `Packages/manifest.json` and `ProjectSettings/`), not in this repo. Ask for its path if you are not in it.
 
 ## 1. Add the package
 
 In `Packages/manifest.json`, add to `"dependencies"`:
 
 ```json
-"com.terrizzza.remoteplayer": "https://github.com/terrizzza/unity-remote-player.git?path=/Packages/com.terrizzza.remoteplayer"
+"com.terrizzza.remoteplayer": "https://github.com/terrizzza/remote-player-for-unity.git?path=/Packages/com.terrizzza.remoteplayer"
 ```
 
 Requires Unity 6 (`6000.0`) or newer: check `ProjectSettings/ProjectVersion.txt`.
@@ -44,14 +44,14 @@ Only if the user asks. From a clone of this repo:
 
 ```sh
 cd Client
-xcodebuild -project UnityRemotePlayer.xcodeproj -scheme RemotePlayerMac -configuration Release -derivedDataPath build build
-open "build/Build/Products/Release/Unity Remote Player.app"
+xcodebuild -project RemotePlayer.xcodeproj -scheme RemotePlayerMac -configuration Release -derivedDataPath build build
+open "build/Build/Products/Release/Remote Player for Unity.app"
 ```
 
 iOS needs the user's own Apple team and a unique bundle id: ask for them, then
 
 ```sh
-xcodebuild -project Client/UnityRemotePlayer.xcodeproj -scheme RemotePlayeriOS -destination 'generic/platform=iOS' \
+xcodebuild -project Client/RemotePlayer.xcodeproj -scheme RemotePlayeriOS -destination 'generic/platform=iOS' \
   -allowProvisioningUpdates DEVELOPMENT_TEAM=<TEAM_ID> PRODUCT_BUNDLE_IDENTIFIER=<unique.bundle.id> build
 ```
 

@@ -1,7 +1,7 @@
 {
   "name": "com.terrizzza.remoteplayer",
   "version": "0.1.0",
-  "displayName": "Unity Remote Player",
+  "displayName": "Remote Player for Unity",
   "description": "Editor-only server that streams the Game view and receives Play/Stop/Pause/Step plus keyboard, mouse, touch, gamepad and sensor input from the macOS/iOS apps or any browser on the local network.",
   "unity": "6000.0",
   "dependencies": {}

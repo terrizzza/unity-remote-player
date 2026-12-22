@@ -1,4 +1,4 @@
-name: UnityRemotePlayer
+name: RemotePlayer
 options:
   bundleIdPrefix: com.terrizzza
   deploymentTarget:
@@ -10,8 +10,8 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     GENERATE_INFOPLIST_FILE: YES
-    INFOPLIST_KEY_CFBundleDisplayName: Unity Remote Player
-    PRODUCT_NAME: Unity Remote Player
+    INFOPLIST_KEY_CFBundleDisplayName: Remote Player for Unity
+    PRODUCT_NAME: Remote Player for Unity
 targets:
   RemotePlayerMac:
     type: application
@@ -19,7 +19,7 @@ targets:
     sources: [Shared, macOS]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.terrizzza.unityremoteplayer
+        PRODUCT_BUNDLE_IDENTIFIER: com.terrizzza.remoteplayer
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
         ENABLE_HARDENED_RUNTIME: NO
@@ -30,7 +30,7 @@ targets:
     sources: [Shared, iOS]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.terrizzza.unityremoteplayer
+        PRODUCT_BUNDLE_IDENTIFIER: com.terrizzza.remoteplayer
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

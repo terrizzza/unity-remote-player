@@ -3,7 +3,7 @@
   <sub>Creado por el autor de <b>Pocket Dunk</b>, hecho con Unity · <a href="https://pocketdunk.terrizzza.com"><b>pocketdunk.terrizzza.com</b></a></sub>
 </p>
 
-# Unity Remote Player
+# Remote Player for Unity
 
 Juega y controla el **Editor de Unity** desde otro dispositivo de tu red: navegador, Mac, iPhone o iPad. Solo envía la imagen del Game view y recibe el input (teclado, ratón, multitáctil, mando y sensores). Nada de compartir pantalla.
 
@@ -13,7 +13,7 @@ Juega y controla el **Editor de Unity** desde otro dispositivo de tu red: navega
 > **🤖 Listo para tu IA.** Abre tu proyecto de Unity con tu asistente (Claude Code, Codex, Cursor…) y dile:
 >
 > ```
-> Mira este repo y pónmelo en mi proyecto de Unity: https://github.com/terrizzza/unity-remote-player
+> Mira este repo y pónmelo en mi proyecto de Unity: https://github.com/terrizzza/remote-player-for-unity
 > ```
 >
 > El repo incluye [`AGENTS.md`](AGENTS.md) con los pasos exactos para el agente: instala el paquete, activa el Input System y te da la URL para conectarte.
@@ -31,13 +31,13 @@ Juega y controla el **Editor de Unity** desde otro dispositivo de tu red: navega
 **1. Instala el paquete** (Unity 6 o superior). En Unity: *Window › Package Manager › **+** › Add package from git URL…*
 
 ```
-https://github.com/terrizzza/unity-remote-player.git?path=/Packages/com.terrizzza.remoteplayer
+https://github.com/terrizzza/remote-player-for-unity.git?path=/Packages/com.terrizzza.remoteplayer
 ```
 
 O añade esta línea a `Packages/manifest.json`, dentro de `"dependencies"`:
 
 ```json
-"com.terrizzza.remoteplayer": "https://github.com/terrizzza/unity-remote-player.git?path=/Packages/com.terrizzza.remoteplayer"
+"com.terrizzza.remoteplayer": "https://github.com/terrizzza/remote-player-for-unity.git?path=/Packages/com.terrizzza.remoteplayer"
 ```
 
 **2. Activa el Input System** (para que llegue el input): instala `com.unity.inputsystem` y pon *Project Settings › Player › Active Input Handling* en **Input System Package** o **Both**.
@@ -69,17 +69,17 @@ Necesitas Xcode 15+ en un Mac.
 
 ```sh
 cd Client
-xcodebuild -project UnityRemotePlayer.xcodeproj -scheme RemotePlayerMac -configuration Release -derivedDataPath build build
-open "build/Build/Products/Release/Unity Remote Player.app"
+xcodebuild -project RemotePlayer.xcodeproj -scheme RemotePlayerMac -configuration Release -derivedDataPath build build
+open "build/Build/Products/Release/Remote Player for Unity.app"
 ```
 
 Si macOS la bloquea la primera vez: clic derecho › Abrir. Acepta el permiso de *Red local*. Escribe la IP del ordenador con Unity y pulsa **Conectar**. **Ratón = táctil** (activado por defecto) convierte el clic en toques y el pellizco del trackpad en dos dedos, pensado para juegos móviles.
 
-**iPhone / iPad**: abre `Client/UnityRemotePlayer.xcodeproj`, target **RemotePlayeriOS**, y en *Signing & Capabilities* elige tu equipo y cambia el *Bundle Identifier* por uno tuyo (p. ej. `com.tunombre.unityremoteplayer`). Conecta el dispositivo y pulsa ▶︎. La primera vez: *Ajustes › General › VPN y gestión de dispositivos* › confía en el desarrollador, y activa el *Modo desarrollador* si lo pide. Por terminal:
+**iPhone / iPad**: abre `Client/RemotePlayer.xcodeproj`, target **RemotePlayeriOS**, y en *Signing & Capabilities* elige tu equipo y cambia el *Bundle Identifier* por uno tuyo (p. ej. `com.tunombre.remoteplayer`). Conecta el dispositivo y pulsa ▶︎. La primera vez: *Ajustes › General › VPN y gestión de dispositivos* › confía en el desarrollador, y activa el *Modo desarrollador* si lo pide. Por terminal:
 
 ```sh
-xcodebuild -project Client/UnityRemotePlayer.xcodeproj -scheme RemotePlayeriOS -destination 'generic/platform=iOS' \
-  -allowProvisioningUpdates DEVELOPMENT_TEAM=<TU_TEAM_ID> PRODUCT_BUNDLE_IDENTIFIER=com.tunombre.unityremoteplayer build
+xcodebuild -project Client/RemotePlayer.xcodeproj -scheme RemotePlayeriOS -destination 'generic/platform=iOS' \
+  -allowProvisioningUpdates DEVELOPMENT_TEAM=<TU_TEAM_ID> PRODUCT_BUNDLE_IDENTIFIER=com.tunombre.remoteplayer build
 ```
 
 Envía multitáctil nativo (hasta 10 dedos), acelerómetro, giroscopio y actitud.
@@ -133,14 +133,14 @@ Play and control the **Unity Editor** from another device on your network: brows
 > **🤖 AI-ready.** Open your Unity project with your coding agent and say:
 >
 > ```
-> Look at this repo and set it up in my Unity project: https://github.com/terrizzza/unity-remote-player
+> Look at this repo and set it up in my Unity project: https://github.com/terrizzza/remote-player-for-unity
 > ```
 >
 > [`AGENTS.md`](AGENTS.md) has the exact steps for the agent.
 
 **Quick start**
 
-1. Unity 6+ → *Package Manager › + › Add package from git URL…* → `https://github.com/terrizzza/unity-remote-player.git?path=/Packages/com.terrizzza.remoteplayer`
+1. Unity 6+ → *Package Manager › + › Add package from git URL…* → `https://github.com/terrizzza/remote-player-for-unity.git?path=/Packages/com.terrizzza.remoteplayer`
 2. Install `com.unity.inputsystem` and set *Active Input Handling* to *Input System Package* or *Both*. The legacy Input Manager cannot be injected.
 3. Open `http://<editor-machine-ip>:47801` in any browser on the same network. *Tools › Remote Player* shows the IP and settings (port 47800, optional token, quality, max width, FPS).
 
