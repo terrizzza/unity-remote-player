@@ -18,8 +18,8 @@
   #bar button:not(:disabled):hover { background: #2b2d31; }
   #bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   #bar button.on { color: var(--accent); background: #24324d; }
-  #bar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  #bar svg .f { fill: currentColor; stroke: none; }
+  svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  svg .f { fill: currentColor; stroke: none; }
   .badge { position: absolute; top: 1px; right: 1px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: #e5484d; color: #fff; font-size: 10px; line-height: 15px; }
   .badge:empty { display: none; }
   .menu { position: relative; }
@@ -28,13 +28,21 @@
   .menu li:hover { background: var(--accent); color: #fff; }
   .menu li.sel::before { content: "✓"; position: absolute; margin-left: -16px; }
   #status { flex: 1; min-width: 0; text-align: center; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #stage { flex: 1; position: relative; min-height: 0; }
+  #main { flex: 1; display: flex; min-height: 0; }
+  #main.bottom { flex-direction: column; } #main.top { flex-direction: column-reverse; }
+  #main.right { flex-direction: row; } #main.left { flex-direction: row-reverse; }
+  #stage { flex: 1; position: relative; min-height: 0; min-width: 0; }
+  #split { flex: none; display: none; background: var(--line); touch-action: none; }
+  #main.bottom #split, #main.top #split { height: 5px; cursor: row-resize; }
+  #main.left #split, #main.right #split { width: 5px; cursor: col-resize; }
+  #main.con #split { display: block; }
+  #main.con #console { display: flex; }
   #view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
   #busy { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(30,31,34,.92); padding: 18px 26px; border-radius: 14px; text-align: center; display: none; pointer-events: none; }
   #busy b { display: block; font-size: 15px; margin-top: 10px; }
   #busy small { color: var(--dim); }
   #busy progress { width: 220px; }
-  #console { height: 34%; display: none; flex-direction: column; background: #17181a; border-top: 1px solid var(--line); }
+  #console { flex: none; display: none; flex-direction: column; min-width: 0; min-height: 0; background: #17181a; }
   #console header { display: flex; gap: 6px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--line); }
   #console header span { margin-right: auto; }
   #logs { flex: 1; overflow-y: auto; font-size: 12px; }
@@ -53,14 +61,16 @@
 </head>
 <body>
 <div id="bar"><div id="left" class="grp"></div><span id="status">conectando…</span><div id="right" class="grp"></div></div>
-<div id="stage">
+<div id="main" class="bottom"><div id="stage">
   <img id="view" tabindex="0" alt="Game view" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <div id="busy"><progress id="prog"></progress><b id="btitle"></b><small id="bdetail"></small></div>
   <div id="login"><div><span>Token del servidor</span><input id="token" type="password"><button id="tokok">Conectar</button><small id="lerr"></small></div></div>
 </div>
+<div id="split" title="Arrastra para redimensionar"></div>
 <div id="console">
-  <header><span>Consola</span><button id="f0" class="on">ℹ️ 0</button><button id="f1" class="on">⚠️ 0</button><button id="f2" class="on">⛔️ 0</button><button id="clear">Limpiar</button></header>
+  <header><span>Consola</span><div id="dockslot"></div><button id="f0" class="on">ℹ️ 0</button><button id="f1" class="on">⚠️ 0</button><button id="f2" class="on">⛔️ 0</button><button id="clear">Limpiar</button></header>
   <div id="logs"></div>
+</div>
 </div>
 <script>
 "use strict";
@@ -224,10 +234,31 @@ const edMenu = tool("right", menu("ed", "Acciones del Editor", icons.editor,
   () => [["refresh", "Refrescar assets"], ["save", "Guardar todo"], ["recompile", "Recompilar"], ["restart", "Reiniciar Unity"]],
   c => send({ t: "cmd", c })), ({ connected }) => edMenu.firstChild.disabled = !connected);
 const consoleBtn = tool("right", button("cbtn", "Consola de Unity", icons.console, () => {
-  const c = $("console"), open = c.style.display !== "flex";
-  c.style.display = open ? "flex" : "none"; consoleBtn.classList.toggle("on", open);
+  consoleBtn.classList.toggle("on", $("main").classList.toggle("con"));
 }));
 consoleBtn.insertAdjacentHTML("beforeend", '<span class="badge"></span>');
+// Console dock: bottom/top/left/right, resizable from the splitter; remembered per browser.
+icons.dock = svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/>');
+const docks = [["bottom", "Abajo"], ["top", "Arriba"], ["left", "Izquierda"], ["right", "Derecha"]];
+let dock = docks.some(d => d[0] === localStorage.dock) ? localStorage.dock : "bottom";
+const vertical = () => dock === "bottom" || dock === "top";
+function applyDock() {
+  $("main").classList.remove(...docks.map(d => d[0])); $("main").classList.add(dock);
+  const size = +localStorage[vertical() ? "consoleH" : "consoleW"] || (vertical() ? 240 : 380);
+  $("console").style.height = vertical() ? size + "px" : ""; $("console").style.width = vertical() ? "" : size + "px";
+}
+const dockMenu = menu("dock", "Posición de la consola", icons.dock,
+  () => docks.map(([v, label]) => [v, label, v === dock]), v => { dock = localStorage.dock = v; applyDock(); });
+$("dockslot").appendChild(dockMenu);
+$("split").addEventListener("pointerdown", e => { e.preventDefault(); $("split").setPointerCapture(e.pointerId); });
+$("split").addEventListener("pointermove", e => {
+  if (!$("split").hasPointerCapture(e.pointerId)) return;
+  const r = $("main").getBoundingClientRect();
+  const raw = { bottom: r.bottom - e.clientY, top: e.clientY - r.top, right: r.right - e.clientX, left: e.clientX - r.left }[dock];
+  const size = Math.round(Math.min(Math.max(raw, vertical() ? 90 : 220), (vertical() ? r.height : r.width) - 120));
+  localStorage[vertical() ? "consoleH" : "consoleW"] = size; applyDock();
+});
+applyDock();
 // ---- end of toolbar modules ---------------------------------------------------------------
 
 $("clear").onclick = () => { logs.splice(0).forEach(l => l.div.remove()); counts(); };

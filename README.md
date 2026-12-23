@@ -48,7 +48,7 @@ O añade esta línea a `Packages/manifest.json`, dentro de `"dependencies"`:
 http://<IP-del-ordenador-con-Unity>:47801
 ```
 
-Listo: imagen del juego, Play/Pause/Stop/Step, resolución del Game view, consola de Unity y todo el input. Es la misma interfaz en Windows, macOS, Linux, iPhone, iPad y Android.
+Listo: imagen del juego, Play/Pause/Stop/Step, resolución del Game view, consola de Unity (acoplable arriba, abajo, a la izquierda o a la derecha, y redimensionable) y todo el input. Es la misma interfaz en Windows, macOS, Linux, iPhone, iPad y Android.
 
 **Como app de escritorio** (ventana propia, sin barra del navegador), en Windows o macOS:
 
