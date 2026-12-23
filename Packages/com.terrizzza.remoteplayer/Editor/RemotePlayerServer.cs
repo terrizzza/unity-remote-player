@@ -52,7 +52,7 @@ namespace Terrizzza.RemotePlayer
         const int MaxFramesInFlight = 2;
 
         static TcpListener listener;
-        static Client client;
+        static readonly System.Collections.Generic.List<Client> viewers = new System.Collections.Generic.List<Client>(); // editor thread only
         static readonly ConcurrentQueue<Msg> inbox = new ConcurrentQueue<Msg>();
         static double lastCapture;
         static bool readbackPending;
@@ -137,8 +137,8 @@ namespace Terrizzza.RemotePlayer
             try { listener?.Stop(); } catch { }
             listener = null;
             StopWeb();
-            client?.Close();
-            client = null;
+            foreach (var v in viewers) v.Close();
+            viewers.Clear();
             Status = "Stopped";
         }
 
@@ -160,7 +160,7 @@ namespace Terrizzza.RemotePlayer
         {
             while (listener == l)
             {
-                if (client != null && signalTick != null) try { signalTick.Invoke(null, null); } catch { }
+                if (viewers.Count > 0 && signalTick != null) try { signalTick.Invoke(null, null); } catch { }
                 Thread.Sleep(1000 / Math.Max(10, fpsCached));
             }
         }
@@ -241,7 +241,7 @@ namespace Terrizzza.RemotePlayer
         {
             lastBusy = state;
             lastBusySent = EditorApplication.timeSinceStartup;
-            client?.SendJson(JsonUtility.ToJson(new BusyMsg { s = state ?? "", d = detail, p = progress }));
+            SendAll(JsonUtility.ToJson(new BusyMsg { s = state ?? "", d = detail, p = progress }));
         }
 
         static void UpdateBusy()
@@ -264,14 +264,14 @@ namespace Terrizzza.RemotePlayer
         {
             EditorControlTick();
             while (inbox.TryDequeue(out var m)) Handle(m);
-            if (client != null && client.Closed) { client = null; RemoteInput.ReleaseAll(); }
+            if (viewers.RemoveAll(v => v.Closed) > 0) RemoteInput.ReleaseAll(); // a viewer leaving must not leave keys held
             while (pendingLogs.TryDequeue(out var log))
             {
                 logs.Add(log);
                 if (logs.Count > LogHistory) logs.RemoveAt(0);
-                client?.SendJson(JsonUtility.ToJson(log));
+                SendAll(JsonUtility.ToJson(log));
             }
-            if (client == null) return;
+            if (viewers.Count == 0) return;
             UpdateBusy();
             int sel = SelectedSize();
             if (sel != lastSizeSel) SendSizes(sel);
@@ -291,8 +291,10 @@ namespace Terrizzza.RemotePlayer
             // A readback whose source texture is destroyed mid-flight (e.g. entering Play mode) may never call back.
             if (readbackPending && now - lastCapture > 1) readbackPending = false;
             if (readbackPending || now - lastCapture < 1.0 / RemotePlayerSettings.Fps) return;
-            if (client.InFlight >= MaxFramesInFlight) { quality = Math.Max(30, quality - 5); return; }
-            if (client.InFlight == 0) quality = Math.Min(RemotePlayerSettings.Quality, quality + 1);
+            // Each viewer gets frames at its own pace; quality only drops when every viewer is behind.
+            var targets = viewers.FindAll(v => v.InFlight < MaxFramesInFlight).ToArray();
+            if (targets.Length == 0) { quality = Math.Max(30, quality - 5); return; }
+            if (Array.Exists(targets, v => v.InFlight == 0)) quality = Math.Min(RemotePlayerSettings.Quality, quality + 1);
 
             var src = targetTexField.GetValue(gameView) as RenderTexture;
             if (src == null || !src.IsCreated()) return;
@@ -306,21 +308,20 @@ namespace Terrizzza.RemotePlayer
             var prevActive = RenderTexture.active;
             Graphics.Blit(src, tmp, new Vector2(1, -1), new Vector2(0, 1));
             RenderTexture.active = prevActive; // Blit leaves tmp active; releasing it then logs a warning
-            var target = client;
             int q = quality;
             readbackPending = true;
             AsyncGPUReadback.Request(tmp, 0, TextureFormat.RGBA32, req =>
             {
                 readbackPending = false;
-                if (req.hasError || target.Closed) return;
+                if (req.hasError) return;
                 var pixels = req.GetData<byte>().ToArray();
                 framesThisSecond++;
-                Interlocked.Increment(ref target.InFlight);
+                foreach (var t in targets) Interlocked.Increment(ref t.InFlight);
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
                     // EncodeArrayToJPG is documented as thread safe; keeps encoding off the editor thread.
                     var jpg = ImageConversion.EncodeArrayToJPG(pixels, GraphicsFormat.R8G8B8A8_SRGB, (uint)w, (uint)h, 0, q);
-                    target.Send(2, jpg);
+                    foreach (var t in targets) t.Send(2, jpg);
                 });
             });
             RenderTexture.ReleaseTemporary(tmp);
@@ -329,7 +330,7 @@ namespace Terrizzza.RemotePlayer
         static void SendState(string state)
         {
             lastState = state;
-            client.SendJson($"{{\"t\":\"state\",\"s\":\"{state}\",\"w\":{lastW},\"h\":{lastH}}}");
+            SendAll($"{{\"t\":\"state\",\"s\":\"{state}\",\"w\":{lastW},\"h\":{lastH}}}");
         }
 
         static EditorWindow FindGameView()
@@ -342,13 +343,10 @@ namespace Terrizzza.RemotePlayer
         {
             if (m.t == "_connected")
             {
-                // One viewer at a time: the newest connection wins.
+                // Any number of viewers; all of them see the game and can control it.
                 var c = Client.ById((int)m.ts);
                 if (c == null) return;
-                // Tell the old viewer why, or it reconnects and the two kick each other forever.
-                client?.SendJson("{\"t\":\"error\",\"m\":\"replaced\"}");
-                client?.Close();
-                client = c;
+                viewers.Add(c);
                 lastState = null;
                 lastBusy = "";
                 lastSizeSel = -2;
@@ -357,7 +355,6 @@ namespace Terrizzza.RemotePlayer
                 return;
             }
             if (m.t == "_ctl") { EditorCommand(m.c); return; } // localhost control endpoint
-            if (client == null || client.Id != (int)m.ts) return;
             switch (m.t)
             {
                 case "cmd":
@@ -374,7 +371,9 @@ namespace Terrizzza.RemotePlayer
             }
         }
 
-        public static bool HasClient => client != null && !client.Closed;
+        public static int ViewerCount => viewers.Count;
+
+        static void SendAll(string json) { foreach (var v in viewers) v.SendJson(json); }
 
         class Client
         {

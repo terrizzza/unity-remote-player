@@ -118,6 +118,7 @@ curl localhost:47801/control/refresh   # también: save, recompile, play, stop, 
 
 - Solo acepta conexiones desde IPs privadas (192.168/16, 10/8, 172.16/12, 100.64/10 —Tailscale/WireGuard— y loopback).
 - Token opcional: si lo pones, todos los clientes deben enviarlo.
+- Varios visores a la vez: todos ven el juego y todos pueden controlarlo.
 - `/control/*` solo responde a peticiones desde el propio ordenador.
 - Es una herramienta de desarrollo, solo para el Editor: no se incluye en tus builds.
 

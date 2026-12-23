@@ -182,7 +182,7 @@ namespace Terrizzza.RemotePlayer
                 list = (string[])group.GetType().GetMethod("GetDisplayTexts").Invoke(group, null);
             }
             catch (Exception e) { Debug.LogWarning("[RemotePlayer] Game view sizes unavailable: " + e.Message); }
-            client?.SendJson(JsonUtility.ToJson(new SizesMsg { list = list, sel = sel }));
+            SendAll(JsonUtility.ToJson(new SizesMsg { list = list, sel = sel }));
         }
 
         static void SelectSize(int index)

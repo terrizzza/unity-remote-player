@@ -56,7 +56,7 @@
 <div id="stage">
   <img id="view" tabindex="0" alt="Game view" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
   <div id="busy"><progress id="prog"></progress><b id="btitle"></b><small id="bdetail"></small></div>
-  <div id="login"><div><span id="ltitle">Token del servidor</span><input id="token" type="password"><button id="tokok">Conectar</button><small id="lerr"></small></div></div>
+  <div id="login"><div><span>Token del servidor</span><input id="token" type="password"><button id="tokok">Conectar</button><small id="lerr"></small></div></div>
 </div>
 <div id="console">
   <header><span>Consola</span><button id="f0" class="on">ℹ️ 0</button><button id="f1" class="on">⚠️ 0</button><button id="f2" class="on">⛔️ 0</button><button id="clear">Limpiar</button></header>
@@ -73,7 +73,7 @@ let touchMode = localStorage.touchMode !== "0";
 let token = localStorage.token || "";
 const logs = [], shown = [true, true, true];
 let lastLog = ["", 0];
-let sizes = [], sizeSel = -1, kicked = false;
+let sizes = [], sizeSel = -1;
 
 function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 
@@ -83,7 +83,7 @@ function connect() {
   ws.onopen = () => send({ t: "hello", token });
   ws.onmessage = e => typeof e.data === "string" ? onJson(JSON.parse(e.data)) : onFrame(e.data);
   ws.onclose = () => {
-    if (state !== "disconnected" && !kicked) { busy = "reloading"; busyProg = -1; busyDetail = ""; } // domain reload drops the socket
+    if (state !== "disconnected") { busy = "reloading"; busyProg = -1; busyDetail = ""; } // domain reload drops the socket
     state = "disconnected";
     render();
     if (!$("login").style.display || $("login").style.display === "none") setTimeout(connect, 500);
@@ -105,14 +105,7 @@ function onJson(m) {
     case "state": state = m.s; wasConnected = true; if (busy === "reloading") busy = null; break;
     case "busy": busy = m.s || null; busyDetail = m.d || ""; busyProg = m.p; break;
     case "pong": rtt = Date.now() / 1000 - m.ts; break;
-    case "error": {
-      kicked = m.m === "replaced"; // another viewer took over: wait for the user instead of reconnecting
-      $("ltitle").textContent = kicked ? "Otro visor se ha conectado a Unity" : "Token del servidor";
-      $("token").hidden = kicked; $("tokok").textContent = kicked ? "Conectar aquí" : "Conectar";
-      $("lerr").textContent = kicked ? "" : m.m;
-      $("login").style.display = "flex"; busy = null;
-      break;
-    }
+    case "error": $("login").style.display = "flex"; $("lerr").textContent = m.m; break;
     case "sizes": sizes = m.list; sizeSel = m.sel; break;
     case "log": {
       if (m.dom === lastLog[0] && m.n <= lastLog[1]) break; // history replayed after a reconnect
@@ -242,10 +235,7 @@ $("clear").onclick = () => { logs.splice(0).forEach(l => l.div.remove()); counts
   shown[i] = !shown[i]; $("f" + i).classList.toggle("on", shown[i]);
   logs.forEach(l => { if (l.level === i) l.div.hidden = !shown[i]; });
 });
-$("tokok").onclick = () => {
-  if (!kicked) { token = $("token").value; localStorage.token = token; }
-  kicked = false; $("login").style.display = "none"; connect();
-};
+$("tokok").onclick = () => { token = $("token").value; localStorage.token = token; $("login").style.display = "none"; connect(); };
 
 // Pointer position normalized to the letterboxed image, y down (what the server expects).
 function norm(e) {

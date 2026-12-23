@@ -49,7 +49,7 @@ namespace Terrizzza.RemotePlayer
             }
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Status", RemotePlayerServer.Status);
-            EditorGUILayout.LabelField("Viewer", RemotePlayerServer.HasClient ? $"connected · {RemotePlayerServer.SentFps} fps" : "none");
+            EditorGUILayout.LabelField("Viewers", RemotePlayerServer.ViewerCount > 0 ? $"{RemotePlayerServer.ViewerCount} connected · {RemotePlayerServer.SentFps} fps" : "none");
             var ips = NetworkInterface.GetAllNetworkInterfaces()
                 .Where(n => n.OperationalStatus == OperationalStatus.Up)
                 .SelectMany(n => n.GetIPProperties().UnicastAddresses)
