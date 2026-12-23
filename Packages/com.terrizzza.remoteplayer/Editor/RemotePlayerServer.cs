@@ -345,6 +345,8 @@ namespace Terrizzza.RemotePlayer
                 // One viewer at a time: the newest connection wins.
                 var c = Client.ById((int)m.ts);
                 if (c == null) return;
+                // Tell the old viewer why, or it reconnects and the two kick each other forever.
+                client?.SendJson("{\"t\":\"error\",\"m\":\"replaced\"}");
                 client?.Close();
                 client = c;
                 lastState = null;

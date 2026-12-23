@@ -164,7 +164,7 @@ final class RemoteSession: ObservableObject {
                     self.logs.append(LogEntry(level: msg["l"] as? Int ?? 0, message: msg["m"] as? String ?? "", stack: msg["st"] as? String ?? ""))
                     if self.logs.count > 1000 { self.logs.removeFirst(self.logs.count - 1000) }
                 case "pong": self.rtt = (Date().timeIntervalSince1970 - (msg["ts"] as? Double ?? 0)) * 1000
-                case "error": self.error = msg["m"] as? String; self.endpoint = nil
+                case "error": self.error = msg["m"] as? String == "replaced" ? "Otro visor se ha conectado a Unity" : msg["m"] as? String; self.endpoint = nil
                 default: break
                 }
             }
