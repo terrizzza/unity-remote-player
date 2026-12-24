@@ -1,0 +1,19 @@
+{
+  "fill" : {
+    "linear-gradient" : [
+      "srgb:0.38000,0.62000,1.00000,1.00000",
+      "srgb:0.13000,0.30000,0.85000,1.00000"
+    ]
+  },
+  "groups" : [
+    {
+      "layers" : [
+        { "image-name" : "play.svg", "name" : "play" },
+        { "image-name" : "signal.svg", "name" : "signal", "opacity" : 0.75 }
+      ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.4 },
+      "translucency" : { "enabled" : false, "value" : 0.5 }
+    }
+  ],
+  "supported-platforms" : { "squares" : "shared" }
+}

@@ -7,101 +7,89 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		1520EAA8F1EFBB53DE3C189C /* ConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B2AF7C8760A10DB469027FF /* ConsoleView.swift */; };
-		1794B100F56D1850202B91DD /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0272ADEAD7948647FD4D9EB8 /* ContentView.swift */; };
-		35178BF3D992696AE6507455 /* GamepadForwarder.swift in Sources */ = {isa = PBXBuildFile; fileRef = D89894BF1281310B41CAD759 /* GamepadForwarder.swift */; };
-		8E92EC1C151F2A35816BBAAB /* RemoteSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E237E3E971424F2F67D4A068 /* RemoteSession.swift */; };
-		94DF9D956AEA9CFFD140631B /* StreamView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED2BD5B83A2A0EBDCE831881 /* StreamView.swift */; };
-		9D176477E701AF92BFFF1746 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0272ADEAD7948647FD4D9EB8 /* ContentView.swift */; };
-		A35BBA44DB0D8B810E899BDD /* GamepadForwarder.swift in Sources */ = {isa = PBXBuildFile; fileRef = D89894BF1281310B41CAD759 /* GamepadForwarder.swift */; };
-		C9B5AE02C77CCAEB3274B0E0 /* ConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B2AF7C8760A10DB469027FF /* ConsoleView.swift */; };
-		D456ABF9D25F9D95F41ACB44 /* RemoteSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E237E3E971424F2F67D4A068 /* RemoteSession.swift */; };
-		F6CD376BEDC40F0DDE7F2D1D /* StreamView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03D4279BA2D2FAD21BBFD811 /* StreamView.swift */; };
+		2A7EFEA867A8E6EED3A5BBAD /* StreamView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F30C9196EE80B858BE563FF /* StreamView.swift */; };
+		4A3C053F42FEF9E4FFECA412 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = C78ABF73B067A75C9BAFBCFA /* AppIcon.icon */; };
+		4A997FECDEF6BE3909E8EF60 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BEB11AC1D6816FB53F42E63 /* ContentView.swift */; };
+		4CB52A2757450078C8F8EC68 /* RemoteSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FAC36D44044C9AC672F8B15 /* RemoteSession.swift */; };
+		89CD90C5670C4C2C412B3A96 /* GamepadForwarder.swift in Sources */ = {isa = PBXBuildFile; fileRef = E979F557B18268CB3E3B5B6B /* GamepadForwarder.swift */; };
+		9219A95CA190910E1A46D46A /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = C78ABF73B067A75C9BAFBCFA /* AppIcon.icon */; };
+		A79D4CC23D6093FEE69B5CCC /* GamepadForwarder.swift in Sources */ = {isa = PBXBuildFile; fileRef = E979F557B18268CB3E3B5B6B /* GamepadForwarder.swift */; };
+		A8C9B93A0DE197CDAA9C597B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BEB11AC1D6816FB53F42E63 /* ContentView.swift */; };
+		B766D10BD73908701EEC13C4 /* RemoteSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FAC36D44044C9AC672F8B15 /* RemoteSession.swift */; };
+		B7E938935429D1A0D7DD3EBC /* ConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC4DF47E3C92E7C8739159D6 /* ConsoleView.swift */; };
+		D20173CEABD3DDD2E38860BF /* StreamView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEBED2C29938D3D9DEAA4154 /* StreamView.swift */; };
+		D6DB7DF5324CA27594AB9A80 /* ConsoleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC4DF47E3C92E7C8739159D6 /* ConsoleView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		0272ADEAD7948647FD4D9EB8 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
-		03D4279BA2D2FAD21BBFD811 /* StreamView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamView.swift; sourceTree = "<group>"; };
-		2F484505E52862B61ECE4E48 /* RemotePlayerMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RemotePlayerMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		5B2AF7C8760A10DB469027FF /* ConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsoleView.swift; sourceTree = "<group>"; };
-		A7BB0069FB1BFB1B312A9516 /* RemotePlayeriOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RemotePlayeriOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		D89894BF1281310B41CAD759 /* GamepadForwarder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamepadForwarder.swift; sourceTree = "<group>"; };
-		E237E3E971424F2F67D4A068 /* RemoteSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteSession.swift; sourceTree = "<group>"; };
-		ED2BD5B83A2A0EBDCE831881 /* StreamView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamView.swift; sourceTree = "<group>"; };
+		1F30C9196EE80B858BE563FF /* StreamView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamView.swift; sourceTree = "<group>"; };
+		2082EAB96A59FA5ACFFB5244 /* RemotePlayerMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RemotePlayerMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2FAC36D44044C9AC672F8B15 /* RemoteSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteSession.swift; sourceTree = "<group>"; };
+		5BEB11AC1D6816FB53F42E63 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		AC4DF47E3C92E7C8739159D6 /* ConsoleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsoleView.swift; sourceTree = "<group>"; };
+		C78ABF73B067A75C9BAFBCFA /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
+		CEBED2C29938D3D9DEAA4154 /* StreamView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamView.swift; sourceTree = "<group>"; };
+		E979F557B18268CB3E3B5B6B /* GamepadForwarder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamepadForwarder.swift; sourceTree = "<group>"; };
+		EBC14E12F55205357CA31355 /* RemotePlayeriOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RemotePlayeriOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
-		00FC272FE88C6A9D19947910 = {
+		03C61BDB3BC9E7EB377BF6AA /* Shared */ = {
 			isa = PBXGroup;
 			children = (
-				E261453591E36FE27BEB0E7C /* iOS */,
-				9496D597361508443B5B6934 /* macOS */,
-				B424E53AD0A784F2E77A9C1D /* Shared */,
-				83D231B90E54D94DF3597D25 /* Products */,
-			);
-			sourceTree = "<group>";
-		};
-		83D231B90E54D94DF3597D25 /* Products */ = {
-			isa = PBXGroup;
-			children = (
-				A7BB0069FB1BFB1B312A9516 /* RemotePlayeriOS.app */,
-				2F484505E52862B61ECE4E48 /* RemotePlayerMac.app */,
-			);
-			name = Products;
-			sourceTree = "<group>";
-		};
-		9496D597361508443B5B6934 /* macOS */ = {
-			isa = PBXGroup;
-			children = (
-				ED2BD5B83A2A0EBDCE831881 /* StreamView.swift */,
-			);
-			path = macOS;
-			sourceTree = "<group>";
-		};
-		B424E53AD0A784F2E77A9C1D /* Shared */ = {
-			isa = PBXGroup;
-			children = (
-				5B2AF7C8760A10DB469027FF /* ConsoleView.swift */,
-				0272ADEAD7948647FD4D9EB8 /* ContentView.swift */,
-				D89894BF1281310B41CAD759 /* GamepadForwarder.swift */,
-				E237E3E971424F2F67D4A068 /* RemoteSession.swift */,
+				C78ABF73B067A75C9BAFBCFA /* AppIcon.icon */,
+				AC4DF47E3C92E7C8739159D6 /* ConsoleView.swift */,
+				5BEB11AC1D6816FB53F42E63 /* ContentView.swift */,
+				E979F557B18268CB3E3B5B6B /* GamepadForwarder.swift */,
+				2FAC36D44044C9AC672F8B15 /* RemoteSession.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
 		};
-		E261453591E36FE27BEB0E7C /* iOS */ = {
+		0B00C933FB881E7BD6065A05 = {
 			isa = PBXGroup;
 			children = (
-				03D4279BA2D2FAD21BBFD811 /* StreamView.swift */,
+				D4D493833A2F1DEE89906D38 /* iOS */,
+				F374FACCBB5346B04A7B42D6 /* macOS */,
+				03C61BDB3BC9E7EB377BF6AA /* Shared */,
+				D3631D44000EF53B468B0FF9 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D3631D44000EF53B468B0FF9 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				EBC14E12F55205357CA31355 /* RemotePlayeriOS.app */,
+				2082EAB96A59FA5ACFFB5244 /* RemotePlayerMac.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D4D493833A2F1DEE89906D38 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				1F30C9196EE80B858BE563FF /* StreamView.swift */,
 			);
 			path = iOS;
+			sourceTree = "<group>";
+		};
+		F374FACCBB5346B04A7B42D6 /* macOS */ = {
+			isa = PBXGroup;
+			children = (
+				CEBED2C29938D3D9DEAA4154 /* StreamView.swift */,
+			);
+			path = macOS;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		CCDFA003FCA99A2D7E6C6DA4 /* RemotePlayerMac */ = {
+		BDEE0E32BE9F9A2B9315E120 /* RemotePlayeriOS */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = BC741DD86BCCD4B5EA05342B /* Build configuration list for PBXNativeTarget "RemotePlayerMac" */;
+			buildConfigurationList = 28B755125BE04CFACD6E6C5D /* Build configuration list for PBXNativeTarget "RemotePlayeriOS" */;
 			buildPhases = (
-				4957E8432CCC443E57D9993A /* Sources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = RemotePlayerMac;
-			packageProductDependencies = (
-			);
-			productName = RemotePlayerMac;
-			productReference = 2F484505E52862B61ECE4E48 /* RemotePlayerMac.app */;
-			productType = "com.apple.product-type.application";
-		};
-		CD7F186B08BF194416E45E2A /* RemotePlayeriOS */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 94219D6AB34A66E58B7FFFAE /* Build configuration list for PBXNativeTarget "RemotePlayeriOS" */;
-			buildPhases = (
-				D2A30748BF007DB1BF283CAB /* Sources */,
+				2D8FA55BAAEECD284BE1B21E /* Sources */,
+				6AC5414DDBA60C27BD9C3084 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -111,75 +99,112 @@
 			packageProductDependencies = (
 			);
 			productName = RemotePlayeriOS;
-			productReference = A7BB0069FB1BFB1B312A9516 /* RemotePlayeriOS.app */;
+			productReference = EBC14E12F55205357CA31355 /* RemotePlayeriOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D1D3FA5A4CC4D63C36E9B371 /* RemotePlayerMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E629BAB376FB18E0A5D63AB5 /* Build configuration list for PBXNativeTarget "RemotePlayerMac" */;
+			buildPhases = (
+				7D9F1B65060A19D030CC431D /* Sources */,
+				50553D30F331374AED9A2EFC /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RemotePlayerMac;
+			packageProductDependencies = (
+			);
+			productName = RemotePlayerMac;
+			productReference = 2082EAB96A59FA5ACFFB5244 /* RemotePlayerMac.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		817360FD1D9B83EB4E22E7EB /* Project object */ = {
+		EEB769C6EDFB44ACC70AC0B8 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
-					CCDFA003FCA99A2D7E6C6DA4 = {
-						ProvisioningStyle = Manual;
-					};
-					CD7F186B08BF194416E45E2A = {
+					BDEE0E32BE9F9A2B9315E120 = {
 						ProvisioningStyle = Automatic;
+					};
+					D1D3FA5A4CC4D63C36E9B371 = {
+						ProvisioningStyle = Manual;
 					};
 				};
 			};
-			buildConfigurationList = 038895E31E433A9DB47416F4 /* Build configuration list for PBXProject "RemotePlayer" */;
+			buildConfigurationList = 4C6EC7D578BED57DA15841FE /* Build configuration list for PBXProject "RemotePlayer" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
 				en,
 			);
-			mainGroup = 00FC272FE88C6A9D19947910;
+			mainGroup = 0B00C933FB881E7BD6065A05;
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
-			productRefGroup = 83D231B90E54D94DF3597D25 /* Products */;
+			productRefGroup = D3631D44000EF53B468B0FF9 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				CCDFA003FCA99A2D7E6C6DA4 /* RemotePlayerMac */,
-				CD7F186B08BF194416E45E2A /* RemotePlayeriOS */,
+				D1D3FA5A4CC4D63C36E9B371 /* RemotePlayerMac */,
+				BDEE0E32BE9F9A2B9315E120 /* RemotePlayeriOS */,
 			);
 		};
 /* End PBXProject section */
 
-/* Begin PBXSourcesBuildPhase section */
-		4957E8432CCC443E57D9993A /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
+/* Begin PBXResourcesBuildPhase section */
+		50553D30F331374AED9A2EFC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				1520EAA8F1EFBB53DE3C189C /* ConsoleView.swift in Sources */,
-				9D176477E701AF92BFFF1746 /* ContentView.swift in Sources */,
-				35178BF3D992696AE6507455 /* GamepadForwarder.swift in Sources */,
-				D456ABF9D25F9D95F41ACB44 /* RemoteSession.swift in Sources */,
-				94DF9D956AEA9CFFD140631B /* StreamView.swift in Sources */,
+				9219A95CA190910E1A46D46A /* AppIcon.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		D2A30748BF007DB1BF283CAB /* Sources */ = {
+		6AC5414DDBA60C27BD9C3084 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4A3C053F42FEF9E4FFECA412 /* AppIcon.icon in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2D8FA55BAAEECD284BE1B21E /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				C9B5AE02C77CCAEB3274B0E0 /* ConsoleView.swift in Sources */,
-				1794B100F56D1850202B91DD /* ContentView.swift in Sources */,
-				A35BBA44DB0D8B810E899BDD /* GamepadForwarder.swift in Sources */,
-				8E92EC1C151F2A35816BBAAB /* RemoteSession.swift in Sources */,
-				F6CD376BEDC40F0DDE7F2D1D /* StreamView.swift in Sources */,
+				B7E938935429D1A0D7DD3EBC /* ConsoleView.swift in Sources */,
+				A8C9B93A0DE197CDAA9C597B /* ContentView.swift in Sources */,
+				A79D4CC23D6093FEE69B5CCC /* GamepadForwarder.swift in Sources */,
+				B766D10BD73908701EEC13C4 /* RemoteSession.swift in Sources */,
+				2A7EFEA867A8E6EED3A5BBAD /* StreamView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7D9F1B65060A19D030CC431D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D6DB7DF5324CA27594AB9A80 /* ConsoleView.swift in Sources */,
+				4A997FECDEF6BE3909E8EF60 /* ContentView.swift in Sources */,
+				89CD90C5670C4C2C412B3A96 /* GamepadForwarder.swift in Sources */,
+				4CB52A2757450078C8F8EC68 /* RemoteSession.swift in Sources */,
+				D20173CEABD3DDD2E38860BF /* StreamView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		1C4D66530A8EAB859057C289 /* Debug */ = {
+		07DF7F8623D20014B0BE25E2 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -200,7 +225,25 @@
 			};
 			name = Debug;
 		};
-		1DAF72119311025C02885A91 /* Debug */ = {
+		21FE0E9014759F00F6D1D43B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.terrizzza.remoteplayer;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		271AF7B0DD4C8FB1ED0A6F97 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -218,46 +261,67 @@
 			};
 			name = Debug;
 		};
-		5C8803ECAB9FFBCDD09EED17 /* Release */ = {
+		2FF80F9BA72BFEBEACA8D9AF /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CODE_SIGN_STYLE = Automatic;
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Para conectar con el Editor de Unity en tu red local.";
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UIRequiresFullScreen = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.terrizzza.remoteplayer;
-				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Remote Player for Unity";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "Remote Player for Unity";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
 		};
-		F7741EAE91438060EC7ACB59 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_IDENTITY = "-";
-				CODE_SIGN_STYLE = Manual;
-				COMBINE_HIDPI_IMAGES = YES;
-				ENABLE_HARDENED_RUNTIME = NO;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.terrizzza.remoteplayer;
-				SDKROOT = macosx;
-			};
-			name = Release;
-		};
-		FDCA81568B17165E1E494623 /* Debug */ = {
+		732F30A3F13BA3DF7C3E4859 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -324,97 +388,58 @@
 			};
 			name = Debug;
 		};
-		FFB498ABF7378EC4FAC3538E /* Release */ = {
+		E409EE99A39197859BAC6BCC /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ALWAYS_SEARCH_USER_PATHS = NO;
-				CLANG_ANALYZER_NONNULL = YES;
-				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
-				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
-				CLANG_CXX_LIBRARY = "libc++";
-				CLANG_ENABLE_MODULES = YES;
-				CLANG_ENABLE_OBJC_ARC = YES;
-				CLANG_ENABLE_OBJC_WEAK = YES;
-				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
-				CLANG_WARN_BOOL_CONVERSION = YES;
-				CLANG_WARN_COMMA = YES;
-				CLANG_WARN_CONSTANT_CONVERSION = YES;
-				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
-				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
-				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
-				CLANG_WARN_EMPTY_BODY = YES;
-				CLANG_WARN_ENUM_CONVERSION = YES;
-				CLANG_WARN_INFINITE_RECURSION = YES;
-				CLANG_WARN_INT_CONVERSION = YES;
-				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
-				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
-				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
-				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
-				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
-				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
-				CLANG_WARN_STRICT_PROTOTYPES = YES;
-				CLANG_WARN_SUSPICIOUS_MOVE = YES;
-				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
-				CLANG_WARN_UNREACHABLE_CODE = YES;
-				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
-				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				ENABLE_NS_ASSERTIONS = NO;
-				ENABLE_STRICT_OBJC_MSGSEND = YES;
-				GCC_C_LANGUAGE_STANDARD = gnu11;
-				GCC_NO_COMMON_BLOCKS = YES;
-				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
-				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
-				GCC_WARN_UNDECLARED_SELECTOR = YES;
-				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
-				GCC_WARN_UNUSED_FUNCTION = YES;
-				GCC_WARN_UNUSED_VARIABLE = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Remote Player for Unity";
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.1.0;
-				MTL_ENABLE_DEBUG_INFO = NO;
-				MTL_FAST_MATH = YES;
-				PRODUCT_NAME = "Remote Player for Unity";
-				SWIFT_COMPILATION_MODE = wholemodule;
-				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SWIFT_VERSION = 5.0;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Para conectar con el Editor de Unity en tu red local.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.terrizzza.remoteplayer;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		038895E31E433A9DB47416F4 /* Build configuration list for PBXProject "RemotePlayer" */ = {
+		28B755125BE04CFACD6E6C5D /* Build configuration list for PBXNativeTarget "RemotePlayeriOS" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				FDCA81568B17165E1E494623 /* Debug */,
-				FFB498ABF7378EC4FAC3538E /* Release */,
+				07DF7F8623D20014B0BE25E2 /* Debug */,
+				E409EE99A39197859BAC6BCC /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		94219D6AB34A66E58B7FFFAE /* Build configuration list for PBXNativeTarget "RemotePlayeriOS" */ = {
+		4C6EC7D578BED57DA15841FE /* Build configuration list for PBXProject "RemotePlayer" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				1C4D66530A8EAB859057C289 /* Debug */,
-				5C8803ECAB9FFBCDD09EED17 /* Release */,
+				732F30A3F13BA3DF7C3E4859 /* Debug */,
+				2FF80F9BA72BFEBEACA8D9AF /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		BC741DD86BCCD4B5EA05342B /* Build configuration list for PBXNativeTarget "RemotePlayerMac" */ = {
+		E629BAB376FB18E0A5D63AB5 /* Build configuration list for PBXNativeTarget "RemotePlayerMac" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				1DAF72119311025C02885A91 /* Debug */,
-				F7741EAE91438060EC7ACB59 /* Release */,
+				271AF7B0DD4C8FB1ED0A6F97 /* Debug */,
+				21FE0E9014759F00F6D1D43B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
 	};
-	rootObject = 817360FD1D9B83EB4E22E7EB /* Project object */;
+	rootObject = EEB769C6EDFB44ACC70AC0B8 /* Project object */;
 }

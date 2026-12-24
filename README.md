@@ -3,6 +3,8 @@
   <sub>Creado por el autor de <b>Pocket Dunk</b>, hecho con Unity · <a href="https://pocketdunk.terrizzza.com"><b>pocketdunk.terrizzza.com</b></a></sub>
 </p>
 
+<p align="center"><img src=".github/icon.png" width="112" alt="Icono de Remote Player for Unity"></p>
+
 # Remote Player for Unity
 
 Juega y controla el **Editor de Unity** desde otro dispositivo de tu red: navegador, Mac, iPhone o iPad. Solo envía la imagen del Game view y recibe el input (teclado, ratón, multitáctil, mando y sensores). Nada de compartir pantalla.

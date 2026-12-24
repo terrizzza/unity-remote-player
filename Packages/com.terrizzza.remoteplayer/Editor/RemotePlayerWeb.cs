@@ -86,6 +86,13 @@ namespace Terrizzza.RemotePlayer
                     tcp.Close();
                     return;
                 }
+                string icon = Path.Combine(Path.GetDirectoryName(webPagePath), "icon.png");
+                if (path == "/icon.png" && File.Exists(icon))
+                {
+                    Reply(stream, "200 OK", "image/png", File.ReadAllBytes(icon));
+                    tcp.Close();
+                    return;
+                }
                 bool page = path == "/" || path.StartsWith("/?") || path == "/index.html";
                 byte[] body = page && File.Exists(webPagePath) ? File.ReadAllBytes(webPagePath) : Encoding.UTF8.GetBytes("Not found");
                 Reply(stream, page ? "200 OK" : "404 Not Found", page ? "text/html; charset=utf-8" : "text/plain", body);
