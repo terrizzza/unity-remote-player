@@ -24,6 +24,7 @@ namespace Terrizzza.RemotePlayer
         static void InitEditorControl()
         {
             KeepAwake();
+            CreateWakeEvent();
             CompilationPipeline.compilationStarted += _ =>
             {
                 compiled = 0;
@@ -51,7 +52,7 @@ namespace Terrizzza.RemotePlayer
             {
                 AssetDatabase.Refresh();
                 double took = EditorApplication.timeSinceStartup - now;
-                nextRefresh = EditorApplication.timeSinceStartup + Math.Max(2, took * 20); // back off on big projects
+                nextRefresh = EditorApplication.timeSinceStartup + Math.Max(2, took * 100); // scanning a big project stalls the stream; Play and /control/refresh refresh at once
             }
             if (PendingPlay && !EditorBusy)
             {
@@ -87,6 +88,7 @@ namespace Terrizzza.RemotePlayer
             switch (c)
             {
                 case "play":
+                    AssetDatabase.Refresh(); // unfocused, Unity has not seen the latest edits yet
                     if (EditorBusy) SessionState.SetBool(PendingPlayKey, true); // enters Play once compilation finishes
                     else EditorApplication.isPlaying = true;
                     return true;
@@ -131,6 +133,31 @@ namespace Terrizzza.RemotePlayer
         [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern IntPtr Msg0(IntPtr target, IntPtr sel);
         [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern IntPtr MsgStr(IntPtr target, IntPtr sel, string utf8);
         [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern IntPtr MsgActivity(IntPtr target, IntPtr sel, ulong options, IntPtr reason);
+
+        [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern void MsgPost(IntPtr target, IntPtr sel, IntPtr ev, [MarshalAs(UnmanagedType.I1)] bool atStart);
+        [DllImport(ObjC, EntryPoint = "objc_msgSend")] static extern IntPtr MsgEvent(IntPtr target, IntPtr sel, ulong type, double x, double y, ulong flags, double time, long window, IntPtr context, short subtype, long data1, long data2);
+
+        static IntPtr macApp, wakeEvent, postSel;
+
+        /// Unfocused in Edit mode, macOS Unity sleeps ~200 ms waiting for an event and SignalTick does not wake it; an empty event does.
+        static void CreateWakeEvent()
+        {
+            if (Application.platform != RuntimePlatform.OSXEditor) return;
+            try
+            {
+                postSel = sel_registerName("postEvent:atStart:");
+                macApp = Msg0(objc_getClass("NSApplication"), sel_registerName("sharedApplication"));
+                var ev = MsgEvent(objc_getClass("NSEvent"), sel_registerName("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:"),
+                    15, 0, 0, 0, 0, 0, IntPtr.Zero, 0, 0, 0); // NSEventTypeApplicationDefined
+                wakeEvent = Msg0(ev, sel_registerName("retain"));
+            }
+            catch (Exception e) { Debug.LogWarning("[RemotePlayer] Could not create the wake event: " + e.Message); }
+        }
+
+        static void WakeMacEditor()
+        {
+            if (wakeEvent != IntPtr.Zero) MsgPost(macApp, postSel, wakeEvent, false);
+        }
 
         static void KeepAwake()
         {

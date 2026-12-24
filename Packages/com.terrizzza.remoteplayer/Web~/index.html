@@ -67,7 +67,7 @@
 <body>
 <div id="bar"><div id="left" class="grp"></div><span id="status">conectando…</span><div id="right" class="grp"></div></div>
 <div id="main" class="bottom"><div id="stage">
-  <img id="view" tabindex="0" alt="Game view" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+  <canvas id="view" tabindex="0" role="img" aria-label="Game view"></canvas>
   <div id="busy"><progress id="prog"></progress><b id="btitle"></b><small id="bdetail"></small></div>
   <div id="login"><div><span>Token del servidor</span><input id="token" type="password"><button id="tokok">Conectar</button><small id="lerr"></small></div></div>
 </div>
@@ -81,9 +81,9 @@
 "use strict";
 // Same JSON messages as the native clients; JPEG frames arrive as binary WebSocket messages.
 const $ = id => document.getElementById(id);
-const view = $("view");
+const view = $("view"), screen2d = view.getContext("bitmaprenderer");
 let ws = null, state = "disconnected", wasConnected = false, busy = null, busyDetail = "", busyProg = -1;
-let frames = 0, rtt = 0, fps = 0, imgW = 16, imgH = 9, lastUrl = null;
+let frames = 0, rtt = 0, fps = 0, imgW = 16, imgH = 9, frameSeq = 0, painted = 0;
 let touchMode = localStorage.touchMode !== "0";
 let token = localStorage.token || "";
 const logs = [], shown = [true, true, true];
@@ -106,14 +106,20 @@ function connect() {
   };
 }
 
-function onFrame(blob) {
-  const url = URL.createObjectURL(blob);
-  view.onload = () => {
-    if (lastUrl) URL.revokeObjectURL(lastUrl);
-    lastUrl = url; imgW = view.naturalWidth; imgH = view.naturalHeight;
-    frames++; send({ t: "ack" });
-  };
-  view.src = url;
+// Decodes off the main thread. Every frame is acknowledged, painted or not: the server waits for it.
+async function onFrame(blob) {
+  const seq = ++frameSeq, from = ws;
+  try {
+    const bmp = await createImageBitmap(blob);
+    if (seq < painted) bmp.close(); // a newer frame finished first
+    else {
+      painted = seq; imgW = bmp.width; imgH = bmp.height;
+      if (view.width !== imgW || view.height !== imgH) { view.width = imgW; view.height = imgH; }
+      screen2d.transferFromImageBitmap(bmp);
+      frames++;
+    }
+  } catch {} // a corrupt frame is skipped
+  if (from === ws) send({ t: "ack" });
 }
 
 function onJson(m) {

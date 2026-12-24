@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
 using System.Threading;
+using Unity.Collections;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
@@ -49,13 +50,14 @@ namespace Terrizzza.RemotePlayer
     [InitializeOnLoad]
     static partial class RemotePlayerServer
     {
-        const int MaxFramesInFlight = 2;
+        // Captures waiting for the GPU plus frames not acknowledged yet, per viewer. More = smoother, fewer = less delay on slow links.
+        const int LocalWindow = 4, RemoteWindow = 3;
 
         static TcpListener listener;
         static readonly System.Collections.Generic.List<Client> viewers = new System.Collections.Generic.List<Client>(); // editor thread only
         static readonly ConcurrentQueue<Msg> inbox = new ConcurrentQueue<Msg>();
-        static double lastCapture;
-        static int readbacksPending;
+        static double lastCapture, lastRepaint;
+        static int localReadbacks, remoteReadbacks, captureSeq;
         // Same-machine viewers have no bandwidth limit: full resolution, near-lossless JPEG.
         const int LocalQuality = 92;
         static int quality;
@@ -158,11 +160,24 @@ namespace Terrizzza.RemotePlayer
             }
         }
 
+        static volatile bool wakePending;
+        static int wakeSentAt;
+
+        // One wake-up at a time, so they never pile up while the main thread is busy; retried after 1 s in case one is lost.
+        static void WakeEditor()
+        {
+            if (wakePending && unchecked(Environment.TickCount - wakeSentAt) < 1000) return;
+            wakePending = true;
+            wakeSentAt = Environment.TickCount;
+            if (signalTick != null) try { signalTick.Invoke(null, null); } catch { }
+            WakeMacEditor(); // the signal only marks a tick as due; macOS still sleeps until its next event
+        }
+
         static void TickLoop(TcpListener l)
         {
             while (listener == l)
             {
-                if (viewers.Count > 0 && signalTick != null) try { signalTick.Invoke(null, null); } catch { }
+                if (viewers.Count > 0) WakeEditor();
                 Thread.Sleep(1000 / Math.Max(10, fpsCached));
             }
         }
@@ -264,6 +279,7 @@ namespace Terrizzza.RemotePlayer
 
         static void Tick()
         {
+            wakePending = false;
             EditorControlTick();
             while (inbox.TryDequeue(out var m)) Handle(m);
             if (viewers.RemoveAll(v => v.Closed) > 0) RemoteInput.ReleaseAll(); // a viewer leaving must not leave keys held
@@ -285,16 +301,21 @@ namespace Terrizzza.RemotePlayer
             // Keep the Game view rendering while Unity is unfocused or the screen is locked.
             if (gameView == null) gameView = FindGameView();
             if (gameView == null) return;
-            gameView.Repaint();
-            if (!EditorApplication.isPlaying) EditorApplication.QueuePlayerLoopUpdate();
-
             double now = EditorApplication.timeSinceStartup;
+            double interval = 1.0 / RemotePlayerSettings.Fps - 0.004; // slack: ticks jitter, and just missing one halves the rate
+            if (now - lastRepaint >= interval) // the Editor ticks faster than we stream; extra repaints only load the GPU
+            {
+                lastRepaint = now;
+                gameView.Repaint();
+                if (!EditorApplication.isPlaying) EditorApplication.QueuePlayerLoopUpdate();
+            }
+
             if (now - secondStart >= 1) { SentFps = framesThisSecond; framesThisSecond = 0; secondStart = now; }
             // A readback whose source texture is destroyed mid-flight (e.g. entering Play mode) may never call back.
-            if (readbacksPending > 0 && now - lastCapture > 1) readbacksPending = 0;
-            if (readbacksPending > 0 || now - lastCapture < 1.0 / RemotePlayerSettings.Fps) return;
+            if (now - lastCapture > 1) localReadbacks = remoteReadbacks = 0;
+            if (now - lastCapture < interval) return;
             // Each viewer gets frames at its own pace; remote quality only drops when every remote viewer is behind.
-            var ready = viewers.FindAll(v => v.InFlight < MaxFramesInFlight);
+            var ready = viewers.FindAll(v => v.InFlight + (v.Local ? localReadbacks : remoteReadbacks) < (v.Local ? LocalWindow : RemoteWindow));
             var local = ready.FindAll(v => v.Local).ToArray();
             var remote = ready.FindAll(v => !v.Local).ToArray();
             if (viewers.Exists(v => !v.Local))
@@ -321,19 +342,28 @@ namespace Terrizzza.RemotePlayer
             var prevActive = RenderTexture.active;
             Graphics.Blit(src, tmp, new Vector2(1, -1), new Vector2(0, 1));
             RenderTexture.active = prevActive; // Blit leaves tmp active; releasing it then logs a warning
-            readbacksPending++;
+            bool local = targets[0].Local;
+            int seq = ++captureSeq;
+            if (local) localReadbacks++; else remoteReadbacks++;
             AsyncGPUReadback.Request(tmp, 0, TextureFormat.RGBA32, req =>
             {
-                readbacksPending = Math.Max(0, readbacksPending - 1);
+                if (local) localReadbacks = Math.Max(0, localReadbacks - 1); else remoteReadbacks = Math.Max(0, remoteReadbacks - 1);
                 if (req.hasError) return;
-                var pixels = req.GetData<byte>().ToArray();
+                // Unmanaged copy: a managed one is ~10 MB of garbage per frame and stalls the Editor for half a second when collected.
+                var pixels = new NativeArray<byte>(req.GetData<byte>(), Allocator.Persistent);
                 framesThisSecond++;
                 foreach (var t in targets) Interlocked.Increment(ref t.InFlight);
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
-                    // EncodeArrayToJPG is documented as thread safe; keeps encoding off the editor thread.
-                    var jpg = ImageConversion.EncodeArrayToJPG(pixels, GraphicsFormat.R8G8B8A8_SRGB, (uint)w, (uint)h, 0, q);
-                    foreach (var t in targets) t.Send(2, jpg);
+                    // EncodeNativeArrayToJPG is documented as thread safe; keeps encoding off the editor thread.
+                    byte[] jpg;
+                    try
+                    {
+                        using var encoded = ImageConversion.EncodeNativeArrayToJPG(pixels, GraphicsFormat.R8G8B8A8_SRGB, (uint)w, (uint)h, 0, q);
+                        jpg = encoded.ToArray();
+                    }
+                    finally { pixels.Dispose(); }
+                    foreach (var t in targets) t.SendFrame(seq, jpg);
                 });
             });
             RenderTexture.ReleaseTemporary(tmp);
@@ -401,6 +431,19 @@ namespace Terrizzza.RemotePlayer
             public readonly bool Local; // viewer on this same machine
             public Client(TcpClient tcp) { Tcp = tcp; Local = IPAddress.IsLoopback(((IPEndPoint)tcp.Client.RemoteEndPoint).Address); all[Id] = this; }
             public static Client ById(int id) => all.TryGetValue(id, out var c) && !c.Closed ? c : null;
+
+            int lastFrame;
+
+            /// Frames are encoded in parallel; one that finishes after a newer one is dropped.
+            public void SendFrame(int seq, byte[] jpg)
+            {
+                lock (sendLock)
+                {
+                    if (seq < lastFrame) { Interlocked.Decrement(ref InFlight); return; } // never sent, so never acknowledged
+                    lastFrame = seq;
+                    Send(2, jpg);
+                }
+            }
 
             public void SendJson(string json) => Send(1, Encoding.UTF8.GetBytes(json));
 
