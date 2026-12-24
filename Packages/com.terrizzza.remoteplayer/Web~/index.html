@@ -45,10 +45,13 @@
   #busy small { color: var(--dim); }
   #busy progress { width: 220px; }
   #console { flex: none; display: none; flex-direction: column; min-width: 0; min-height: 0; background: #17181a; }
-  #console header { display: flex; gap: 6px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+  #console header { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--line); }
   #console header span { margin-right: auto; }
+  #console header button.on { color: var(--accent); }
+  #find { width: 140px; }
   #logs { flex: 1; overflow-y: auto; font-size: 12px; }
   .log { padding: 4px 8px; border-bottom: 1px solid #222; white-space: pre-wrap; word-break: break-word; cursor: pointer; }
+  .log .n { float: right; margin-left: 8px; padding: 0 6px; border-radius: 8px; background: #3a3d43; } .log .n:empty { display: none; }
   .log .m { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .log.open .m { display: block; }
   .log pre { display: none; margin: 4px 0 0; color: var(--dim); font: 11px ui-monospace, monospace; white-space: pre-wrap; }
@@ -70,7 +73,7 @@
 </div>
 <div id="split" title="Arrastra para redimensionar"></div>
 <div id="console">
-  <header><span>Consola</span><div id="dockslot"></div><button id="f0" class="on">ℹ️ 0</button><button id="f1" class="on">⚠️ 0</button><button id="f2" class="on">⛔️ 0</button><button id="clear">Limpiar</button></header>
+  <header><span>Consola</span><div id="dockslot"></div><input id="find" type="search" placeholder="Buscar" aria-label="Buscar en la consola"><button id="collapse" title="Agrupar mensajes repetidos">Agrupar</button><button id="f0" class="on">ℹ️ 0</button><button id="f1" class="on">⚠️ 0</button><button id="f2" class="on">⛔️ 0</button><button id="clear">Limpiar</button></header>
   <div id="logs"></div>
 </div>
 </div>
@@ -84,6 +87,7 @@ let frames = 0, rtt = 0, fps = 0, imgW = 16, imgH = 9, lastUrl = null;
 let touchMode = localStorage.touchMode !== "0";
 let token = localStorage.token || "";
 const logs = [], shown = [true, true, true];
+let collapse = localStorage.collapse === "1", logsQueued = false, stick = false;
 let lastLog = ["", 0];
 let sizes = [], sizeSel = -1;
 
@@ -132,15 +136,29 @@ function onJson(m) {
 function addLog(level, msg, stack) {
   const div = document.createElement("div");
   div.className = "log l" + level;
-  div.innerHTML = '<div class="m"></div><pre></pre>';
-  div.firstChild.textContent = msg; div.lastChild.textContent = stack || "";
+  div.innerHTML = '<span class="n"></span><div class="m"></div><pre></pre>';
+  div.children[1].textContent = msg; div.lastChild.textContent = stack || "";
   div.onclick = () => div.classList.toggle("open");
-  div.hidden = !shown[level];
-  logs.push({ level, div });
-  const box = $("logs"), atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  div.hidden = true; // showLogs reveals it
+  logs.push({ level, div, text: msg.toLowerCase(), key: JSON.stringify([level, msg, stack]) });
+  const box = $("logs");
+  stick ||= box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
   box.appendChild(div);
   if (logs.length > 1000) logs.shift().div.remove();
-  if (atBottom) box.scrollTop = box.scrollHeight;
+  if (!logsQueued) { logsQueued = true; requestAnimationFrame(showLogs); }
+}
+
+// Applies level filters, search and collapse; once per frame so log bursts stay cheap.
+function showLogs() {
+  logsQueued = false;
+  const q = $("find").value.trim().toLowerCase(), seen = new Map();
+  for (const l of logs) {
+    const n = (seen.get(l.key) || 0) + 1; seen.set(l.key, n);
+    l.div.hidden = !shown[l.level] || !l.text.includes(q) || (collapse && n > 1);
+  }
+  for (const l of logs) l.div.firstChild.textContent = collapse && !l.div.hidden && seen.get(l.key) > 1 ? seen.get(l.key) : "";
+  if (stick) $("logs").scrollTop = $("logs").scrollHeight;
+  stick = false;
   counts();
 }
 
@@ -266,8 +284,12 @@ applyDock();
 $("clear").onclick = () => { logs.splice(0).forEach(l => l.div.remove()); counts(); };
 [0, 1, 2].forEach(i => $("f" + i).onclick = () => {
   shown[i] = !shown[i]; $("f" + i).classList.toggle("on", shown[i]);
-  logs.forEach(l => { if (l.level === i) l.div.hidden = !shown[i]; });
+  showLogs();
 });
+$("find").oninput = showLogs;
+$("collapse").onclick = () => { collapse = !collapse; localStorage.collapse = collapse ? "1" : "0"; markCollapse(); showLogs(); };
+function markCollapse() { $("collapse").classList.toggle("on", collapse); $("collapse").setAttribute("aria-pressed", collapse); }
+markCollapse();
 $("tokok").onclick = () => { token = $("token").value; localStorage.token = token; $("login").style.display = "none"; connect(); };
 
 // Pointer position normalized to the letterboxed image, y down (what the server expects).
