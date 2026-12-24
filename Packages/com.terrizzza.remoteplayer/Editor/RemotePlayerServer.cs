@@ -5,7 +5,6 @@ using System.Net.Sockets;
 using System.Reflection;
 using System.Text;
 using System.Threading;
-using Unity.Collections;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
@@ -57,7 +56,9 @@ namespace Terrizzza.RemotePlayer
         static readonly System.Collections.Generic.List<Client> viewers = new System.Collections.Generic.List<Client>(); // editor thread only
         static readonly ConcurrentQueue<Msg> inbox = new ConcurrentQueue<Msg>();
         static double lastCapture, lastRepaint;
-        static int localReadbacks, remoteReadbacks, captureSeq;
+        static int localReadbacks, remoteReadbacks, captureSeq, encoding;
+        // Reused: allocating ~10 MB per frame stalls the Editor for half a second when it is collected.
+        static readonly ConcurrentQueue<byte[]> localPixels = new ConcurrentQueue<byte[]>(), remotePixels = new ConcurrentQueue<byte[]>();
         // Same-machine viewers have no bandwidth limit: full resolution, near-lossless JPEG.
         const int LocalQuality = 92;
         static int quality;
@@ -145,6 +146,7 @@ namespace Terrizzza.RemotePlayer
             StopAudio();
             foreach (var v in viewers) v.Close();
             viewers.Clear();
+            SpinWait.SpinUntil(() => Volatile.Read(ref encoding) == 0, 1000); // native encoders must not outlive a domain reload
             Status = "Stopped";
         }
 
@@ -352,20 +354,21 @@ namespace Terrizzza.RemotePlayer
             {
                 if (local) localReadbacks = Math.Max(0, localReadbacks - 1); else remoteReadbacks = Math.Max(0, remoteReadbacks - 1);
                 if (req.hasError) return;
-                // Unmanaged copy: a managed one is ~10 MB of garbage per frame and stalls the Editor for half a second when collected.
-                var pixels = new NativeArray<byte>(req.GetData<byte>(), Allocator.Persistent);
+                var data = req.GetData<byte>();
+                var pool = local ? localPixels : remotePixels;
+                byte[] pixels;
+                while (pool.TryDequeue(out pixels) && pixels.Length != data.Length) { } // left over from another Game view size
+                pixels ??= new byte[data.Length];
+                data.CopyTo(pixels);
+                Interlocked.Increment(ref encoding);
                 framesThisSecond++;
                 foreach (var t in targets) Interlocked.Increment(ref t.InFlight);
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
-                    // EncodeNativeArrayToJPG is documented as thread safe; keeps encoding off the editor thread.
+                    // Keeps encoding off the editor thread. Not EncodeNativeArrayToJPG: since Unity 6 that one is main thread only.
                     byte[] jpg;
-                    try
-                    {
-                        using var encoded = ImageConversion.EncodeNativeArrayToJPG(pixels, GraphicsFormat.R8G8B8A8_SRGB, (uint)w, (uint)h, 0, q);
-                        jpg = encoded.ToArray();
-                    }
-                    finally { pixels.Dispose(); }
+                    try { jpg = ImageConversion.EncodeArrayToJPG(pixels, GraphicsFormat.R8G8B8A8_SRGB, (uint)w, (uint)h, 0, q); }
+                    finally { pool.Enqueue(pixels); Interlocked.Decrement(ref encoding); }
                     foreach (var t in targets) t.SendFrame(seq, jpg);
                 });
             });
