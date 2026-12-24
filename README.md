@@ -69,6 +69,10 @@ tool("right", button("guardar", "Guardar todo", icons.editor, () => send({ t: "c
 
 `tool(lado, elemento, update?)` lo coloca a la izquierda o a la derecha; `update({ connected, state, touchMode })` se llama en cada refresco. También hay `menu(...)` para desplegables y `window.RP` con lo mismo para scripts externos.
 
+## En el mismo ordenador
+
+Abre `http://localhost:47801` (o el lanzador de app) en el ordenador donde corre Unity y puedes tenerlo **minimizado**: sigue enviando imagen. A los visores locales les llega a resolución completa y con calidad casi sin pérdida; los de la red siguen con el ancho máximo y la calidad adaptativa de los ajustes.
+
 ## Ajustes
 
 En *Tools › Remote Player*: activar/desactivar, puerto (por defecto **47800**; el web usa el siguiente, **47801**), token opcional, calidad JPEG, ancho máximo y FPS máximos. Se guardan en EditorPrefs, no en el proyecto, así que no ensucian tu repo.

@@ -55,7 +55,9 @@ namespace Terrizzza.RemotePlayer
         static readonly System.Collections.Generic.List<Client> viewers = new System.Collections.Generic.List<Client>(); // editor thread only
         static readonly ConcurrentQueue<Msg> inbox = new ConcurrentQueue<Msg>();
         static double lastCapture;
-        static bool readbackPending;
+        static int readbacksPending;
+        // Same-machine viewers have no bandwidth limit: full resolution, near-lossless JPEG.
+        const int LocalQuality = 92;
         static int quality;
         static string lastState;
         static int lastW, lastH;
@@ -289,30 +291,40 @@ namespace Terrizzza.RemotePlayer
             double now = EditorApplication.timeSinceStartup;
             if (now - secondStart >= 1) { SentFps = framesThisSecond; framesThisSecond = 0; secondStart = now; }
             // A readback whose source texture is destroyed mid-flight (e.g. entering Play mode) may never call back.
-            if (readbackPending && now - lastCapture > 1) readbackPending = false;
-            if (readbackPending || now - lastCapture < 1.0 / RemotePlayerSettings.Fps) return;
-            // Each viewer gets frames at its own pace; quality only drops when every viewer is behind.
-            var targets = viewers.FindAll(v => v.InFlight < MaxFramesInFlight).ToArray();
-            if (targets.Length == 0) { quality = Math.Max(30, quality - 5); return; }
-            if (Array.Exists(targets, v => v.InFlight == 0)) quality = Math.Min(RemotePlayerSettings.Quality, quality + 1);
+            if (readbacksPending > 0 && now - lastCapture > 1) readbacksPending = 0;
+            if (readbacksPending > 0 || now - lastCapture < 1.0 / RemotePlayerSettings.Fps) return;
+            // Each viewer gets frames at its own pace; remote quality only drops when every remote viewer is behind.
+            var ready = viewers.FindAll(v => v.InFlight < MaxFramesInFlight);
+            var local = ready.FindAll(v => v.Local).ToArray();
+            var remote = ready.FindAll(v => !v.Local).ToArray();
+            if (viewers.Exists(v => !v.Local))
+            {
+                if (remote.Length == 0) quality = Math.Max(30, quality - 5);
+                else if (Array.Exists(remote, v => v.InFlight == 0)) quality = Math.Min(RemotePlayerSettings.Quality, quality + 1);
+            }
+            if (ready.Count == 0) return;
 
             var src = targetTexField.GetValue(gameView) as RenderTexture;
             if (src == null || !src.IsCreated()) return;
             lastCapture = now;
             if (src.width != lastW || src.height != lastH) { lastW = src.width; lastH = src.height; SendState(state); }
+            if (local.Length > 0) Capture(src, local, src.width, LocalQuality);
+            if (remote.Length > 0) Capture(src, remote, RemotePlayerSettings.MaxWidth, quality);
+        }
 
-            int w = Math.Min(src.width, RemotePlayerSettings.MaxWidth);
+        static void Capture(RenderTexture src, Client[] targets, int maxWidth, int q)
+        {
+            int w = Math.Min(src.width, maxWidth);
             int h = Math.Max(1, src.height * w / src.width);
             var tmp = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             // The Game view texture is stored top-down; flip while scaling so the JPEG is upright.
             var prevActive = RenderTexture.active;
             Graphics.Blit(src, tmp, new Vector2(1, -1), new Vector2(0, 1));
             RenderTexture.active = prevActive; // Blit leaves tmp active; releasing it then logs a warning
-            int q = quality;
-            readbackPending = true;
+            readbacksPending++;
             AsyncGPUReadback.Request(tmp, 0, TextureFormat.RGBA32, req =>
             {
-                readbackPending = false;
+                readbacksPending = Math.Max(0, readbacksPending - 1);
                 if (req.hasError) return;
                 var pixels = req.GetData<byte>().ToArray();
                 framesThisSecond++;
@@ -386,7 +398,8 @@ namespace Terrizzza.RemotePlayer
             public volatile bool Closed;
             readonly object sendLock = new object();
 
-            public Client(TcpClient tcp) { Tcp = tcp; all[Id] = this; }
+            public readonly bool Local; // viewer on this same machine
+            public Client(TcpClient tcp) { Tcp = tcp; Local = IPAddress.IsLoopback(((IPEndPoint)tcp.Client.RemoteEndPoint).Address); all[Id] = this; }
             public static Client ById(int id) => all.TryGetValue(id, out var c) && !c.Closed ? c : null;
 
             public void SendJson(string json) => Send(1, Encoding.UTF8.GetBytes(json));
