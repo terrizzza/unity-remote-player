@@ -1,0 +1,8 @@
+{
+  "name": "Terrizzza.RemotePlayer.Runtime",
+  "references": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_EDITOR"]
+}

@@ -95,9 +95,9 @@ function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 
 function connect() {
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
-  ws.binaryType = "blob";
-  ws.onopen = () => send({ t: "hello", token });
-  ws.onmessage = e => typeof e.data === "string" ? onJson(JSON.parse(e.data)) : onFrame(e.data);
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => { send({ t: "hello", token }); if (sound) send({ t: "audio", d: true }); };
+  ws.onmessage = e => typeof e.data === "string" ? onJson(JSON.parse(e.data)) : new Uint8Array(e.data)[0] === 1 ? onAudio(e.data) : onFrame(new Blob([e.data], { type: "image/jpeg" }));
   ws.onclose = () => {
     if (state !== "disconnected") { busy = "reloading"; busyProg = -1; busyDetail = ""; } // domain reload drops the socket
     state = "disconnected";
@@ -120,6 +120,25 @@ async function onFrame(blob) {
     }
   } catch {} // a corrupt frame is skipped
   if (from === ws) send({ t: "ack" });
+}
+
+// Sound: off by default. Browsers only allow it after a click, so it is not remembered between visits.
+let sound = null, soundAt = 0;
+function toggleSound() {
+  if (sound) { sound.close(); sound = null; }
+  else { sound = new AudioContext({ sampleRate: 48000 }); sound.resume(); soundAt = 0; }
+  send({ t: "audio", d: !!sound }); render();
+}
+function onAudio(data) {
+  if (!sound || sound.state !== "running") return;
+  const head = new DataView(data), channels = head.getUint8(1), pcm = new Int16Array(data, 8), n = pcm.length / channels;
+  const now = sound.currentTime;
+  if (soundAt < now) soundAt = now + 0.08; // start, or ran dry: rebuild a small cushion against jitter
+  if (soundAt > now + 0.3) return; // too far behind the picture: skip
+  const buf = sound.createBuffer(channels, n, head.getInt32(4, true));
+  for (let c = 0; c < channels; c++) { const out = buf.getChannelData(c); for (let i = 0; i < n; i++) out[i] = pcm[i * channels + c] / 32768; }
+  const src = sound.createBufferSource(); src.buffer = buf; src.connect(sound.destination); src.start(soundAt);
+  soundAt += buf.duration;
 }
 
 function onJson(m) {
@@ -203,6 +222,8 @@ const icons = {
   size: svg('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10v-1h2M17 14v1h-2"/>'),
   touch: svg('<circle class="f" cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/>'),
   editor: svg('<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 0 0 5.3-5.3L15 12l-2.5-.5L12 9z"/>'),
+  soundOn: svg('<path class="f" d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'),
+  soundOff: svg('<path class="f" d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>'),
   console: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/>'),
 };
 function tool(side, el, update) { $(side).appendChild(el); if (update) updaters.push(update); return el; }
@@ -256,6 +277,10 @@ const sizeMenu = tool("right", menu("size", "Resolución del Game view", icons.s
 const touchBtn = tool("right", button("touch", "Ratón = táctil: el clic llega como toque", icons.touch, () => {
   touchMode = !touchMode; localStorage.touchMode = touchMode ? "1" : "0"; render();
 }), ({ touchMode }) => { touchBtn.classList.toggle("on", touchMode); touchBtn.setAttribute("aria-pressed", touchMode); });
+const soundBtn = tool("right", button("sound", "Sonido del juego", icons.soundOff, toggleSound), () => {
+  soundBtn.innerHTML = sound ? icons.soundOn : icons.soundOff;
+  soundBtn.classList.toggle("on", !!sound); soundBtn.setAttribute("aria-pressed", !!sound);
+});
 const edMenu = tool("right", menu("ed", "Acciones del Editor", icons.editor,
   () => [["refresh", "Refrescar assets"], ["save", "Guardar todo"], ["recompile", "Recompilar"], ["restart", "Reiniciar Unity"]],
   c => send({ t: "cmd", c })), ({ connected }) => edMenu.firstChild.disabled = !connected);

@@ -1,6 +1,6 @@
 {
   "name": "Terrizzza.RemotePlayer.Editor",
-  "references": ["Unity.InputSystem"],
+  "references": ["Unity.InputSystem", "Terrizzza.RemotePlayer.Runtime"],
   "includePlatforms": ["Editor"],
   "excludePlatforms": [],
   "allowUnsafeCode": true,

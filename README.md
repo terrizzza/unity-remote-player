@@ -79,6 +79,10 @@ Abre `http://localhost:47801` (o el lanzador de app) en el ordenador donde corre
 
 En *Tools › Remote Player*: activar/desactivar, puerto (por defecto **47800**; el web usa el siguiente, **47801**), token opcional, calidad JPEG, ancho máximo y FPS máximos. Se guardan en EditorPrefs, no en el proyecto, así que no ensucian tu repo.
 
+## Sonido
+
+Apagado por defecto. En el cliente web, el botón del altavoz lo activa para ese visor (hay que pulsarlo en cada visita: los navegadores lo exigen). Las apps nativas todavía no lo reproducen. Si el juego se silencia al perder el foco, el paquete lo reactiva mientras alguien escucha, así que también sonará en el ordenador con Unity.
+
 ## Input
 
 El paquete crea dispositivos virtuales del **Input System** (Keyboard, Mouse, Touchscreen, Gamepad, Accelerometer, Gyroscope, AttitudeSensor) y les mete el estado. Los ven `Keyboard.current`, las `InputAction`, `EnhancedTouch` y la UI con `InputSystemUIInputModule`.
@@ -130,7 +134,7 @@ curl localhost:47801/control/refresh   # también: save, recompile, play, stop, 
 
 ## Cómo funciona
 
-TCP con mensajes `[u32 longitud][u8 tipo][datos]`: tipo 1 es JSON (comandos, input, estado) y tipo 2 es un frame JPEG. El navegador usa lo mismo sobre WebSocket. El servidor lee el Game view con `AsyncGPUReadback`, codifica el JPEG en otro hilo y deja como mucho 2 frames sin confirmar, bajando la calidad si la red no da para más. Al entrar o salir de Play, Unity recarga el dominio y el cliente se reconecta solo.
+TCP con mensajes `[u32 longitud][u8 tipo][datos]`: tipo 1 es JSON (comandos, input, estado), tipo 2 es un frame JPEG y tipo 3 es sonido PCM de 16 bits, solo si el visor lo pide. El navegador usa lo mismo sobre WebSocket. El servidor lee el Game view con `AsyncGPUReadback`, codifica el JPEG en otro hilo y deja como mucho 3 frames sin confirmar (4 en el mismo ordenador), bajando la calidad si la red no da para más. Al entrar o salir de Play, Unity recarga el dominio y el cliente se reconecta solo.
 
 Prueba sin clientes: `python3 tools/protocol_test.py <ip> [puerto] [token]`.
 
@@ -145,7 +149,7 @@ Prueba sin clientes: `python3 tools/protocol_test.py <ip> [puerto] [token]`.
 
 ## Limitaciones
 
-- Vídeo en JPEG (no H.264): ~60 fps en Play por LAN; ~18 en Edit mode.
+- Vídeo en JPEG (no H.264): hasta ~60 fps en local, según la carga del ordenador.
 - Los ejes de los sensores van tal cual los da CoreMotion.
 - El teclado físico en iOS no se envía.
 
@@ -174,7 +178,7 @@ Play and control the **Unity Editor** from another device on your network: brows
 
 **Security**: private IPs only, optional token, `/control/*` endpoints answer loopback only, Editor-only code (never in player builds).
 
-**Protocol**: `[u32 length][u8 type][payload]` over TCP (WebSocket for the browser); type 1 = JSON, type 2 = JPEG frame. Test with `python3 tools/protocol_test.py <ip>`.
+**Protocol**: `[u32 length][u8 type][payload]` over TCP (WebSocket for the browser); type 1 = JSON, type 2 = JPEG frame, type 3 = 16-bit PCM sound (off until the viewer asks; web client only for now). Test with `python3 tools/protocol_test.py <ip>`.
 
 ## Licencia / License
 

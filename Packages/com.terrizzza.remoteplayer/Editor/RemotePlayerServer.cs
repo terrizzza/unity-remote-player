@@ -13,7 +13,7 @@ using UnityEngine.Rendering;
 
 namespace Terrizzza.RemotePlayer
 {
-    // Wire format, both directions: [u32 big-endian length][u8 type][payload], type 1 = UTF-8 JSON, 2 = JPEG.
+    // Wire format, both directions: [u32 big-endian length][u8 type][payload], type 1 = UTF-8 JSON, 2 = JPEG, 3 = sound.
     [Serializable]
     class Msg
     {
@@ -116,6 +116,7 @@ namespace Terrizzza.RemotePlayer
                 new Thread(() => AcceptLoop(l)) { IsBackground = true, Name = "RemotePlayer accept" }.Start();
                 new Thread(() => TickLoop(l)) { IsBackground = true, Name = "RemotePlayer tick" }.Start();
                 Status = "Listening on port " + RemotePlayerSettings.Port;
+                StartAudio();
                 StartWeb(RemotePlayerSettings.Port + 1);
             }
             catch (Exception e)
@@ -141,6 +142,7 @@ namespace Terrizzza.RemotePlayer
             try { listener?.Stop(); } catch { }
             listener = null;
             StopWeb();
+            StopAudio();
             foreach (var v in viewers) v.Close();
             viewers.Clear();
             Status = "Stopped";
@@ -289,6 +291,7 @@ namespace Terrizzza.RemotePlayer
                 if (logs.Count > LogHistory) logs.RemoveAt(0);
                 SendAll(JsonUtility.ToJson(log));
             }
+            AudioTick();
             if (viewers.Count == 0) return;
             UpdateBusy();
             int sel = SelectedSize();
@@ -404,6 +407,9 @@ namespace Terrizzza.RemotePlayer
                     if (m.c == "pause") EditorApplication.isPaused = !EditorApplication.isPaused;
                     else if (m.c == "step") EditorApplication.Step();
                     break;
+                case "audio":
+                    if (Client.ById((int)m.ts) is Client viewer) viewer.Audio = m.d;
+                    break;
                 case "size":
                     SelectSize(m.b);
                     break;
@@ -426,10 +432,12 @@ namespace Terrizzza.RemotePlayer
             public bool Ws; // WebSocket framing instead of the native [len][type] framing
             public int InFlight;
             public volatile bool Closed;
+            public volatile bool Audio; // off until the viewer asks for sound
             readonly object sendLock = new object();
 
             public readonly bool Local; // viewer on this same machine
             public Client(TcpClient tcp) { Tcp = tcp; Local = IPAddress.IsLoopback(((IPEndPoint)tcp.Client.RemoteEndPoint).Address); all[Id] = this; }
+            public static System.Collections.Generic.ICollection<Client> All => all.Values;
             public static Client ById(int id) => all.TryGetValue(id, out var c) && !c.Closed ? c : null;
 
             int lastFrame;
@@ -451,7 +459,7 @@ namespace Terrizzza.RemotePlayer
             {
                 if (Closed) return;
                 int len = payload.Length + 1;
-                var header = Ws ? WsHeader(type == 2 ? 2 : 1, payload.Length)
+                var header = Ws ? WsHeader(type == 1 ? 1 : 2, payload.Length)
                     : new byte[] { (byte)(len >> 24), (byte)(len >> 16), (byte)(len >> 8), (byte)len, type };
                 try
                 {
