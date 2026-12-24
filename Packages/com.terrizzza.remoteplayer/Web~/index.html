@@ -350,7 +350,9 @@ view.addEventListener("keydown", e => {
   if (e.key.length === 1) send({ t: "text", s: e.key });
 });
 view.addEventListener("keyup", e => { e.preventDefault(); send({ t: "key", k: unityKey(e.code), d: false }); });
-view.addEventListener("blur", () => touchIds.clear());
+view.addEventListener("blur", () => { // lift the fingers in the game too, or it sees them held forever
+  touchIds.forEach(id => send({ t: "touch", b: id, s: "canceled" })); touchIds.clear();
+});
 
 // Gamepad API (standard mapping) -> Unity GamepadButton bit order.
 const padBits = [12, 13, 14, 15, 3, 1, 0, 2, 10, 11, 4, 5, 9, 8];
