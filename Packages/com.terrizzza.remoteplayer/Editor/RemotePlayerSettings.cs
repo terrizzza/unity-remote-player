@@ -16,7 +16,7 @@ namespace Terrizzza.RemotePlayer
         public static string Token { get => EditorPrefs.GetString(P + "Token", ""); set { EditorPrefs.SetString(P + "Token", value); CachedToken = value; } }
         public static int Quality { get => EditorPrefs.GetInt(P + "Quality", 70); set => EditorPrefs.SetInt(P + "Quality", value); }
         public static int MaxWidth { get => EditorPrefs.GetInt(P + "MaxWidth", 1280); set => EditorPrefs.SetInt(P + "MaxWidth", value); }
-        public static int Fps { get => EditorPrefs.GetInt(P + "Fps", 60); set => EditorPrefs.SetInt(P + "Fps", value); }
+        public static int Fps { get => EditorPrefs.GetInt(P + "Fps", 120); set => EditorPrefs.SetInt(P + "Fps", value); }
 
         // EditorPrefs is main-thread only; the socket thread reads this copy.
         public static volatile string CachedToken = EditorPrefs.GetString(P + "Token", "");
@@ -35,7 +35,7 @@ namespace Terrizzza.RemotePlayer
             string token = EditorGUILayout.TextField("Token (optional)", RemotePlayerSettings.Token);
             int quality = EditorGUILayout.IntSlider("JPEG quality", RemotePlayerSettings.Quality, 30, 95);
             int maxWidth = EditorGUILayout.IntSlider("Max width", RemotePlayerSettings.MaxWidth, 320, 3840);
-            int fps = EditorGUILayout.IntSlider("Max FPS", RemotePlayerSettings.Fps, 10, 60);
+            int fps = EditorGUILayout.IntSlider(new GUIContent("Max FPS", "Above 60 only for browsers on this Mac; the network gets up to 60."), RemotePlayerSettings.Fps, 10, 120);
             if (EditorGUI.EndChangeCheck())
             {
                 bool restart = enabled != RemotePlayerSettings.Enabled || port != RemotePlayerSettings.Port;
@@ -44,7 +44,7 @@ namespace Terrizzza.RemotePlayer
                 RemotePlayerSettings.Token = token;
                 RemotePlayerSettings.Quality = quality;
                 RemotePlayerSettings.MaxWidth = maxWidth;
-                RemotePlayerSettings.Fps = RemotePlayerServer.fpsCached = fps;
+                RemotePlayerSettings.Fps = fps;
                 if (restart) RemotePlayerServer.Restart();
             }
             EditorGUILayout.Space();

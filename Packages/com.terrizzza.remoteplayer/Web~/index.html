@@ -79,9 +79,9 @@
 </div>
 <script>
 "use strict";
-// Same JSON messages as the native clients; JPEG frames arrive as binary WebSocket messages.
+// Same JSON messages as the native clients; frames arrive as binary WebSocket messages, H.264 or JPEG.
 const $ = id => document.getElementById(id);
-const view = $("view"), screen2d = view.getContext("bitmaprenderer");
+const view = $("view"), screen2d = view.getContext("2d", { alpha: false, desynchronized: true });
 let ws = null, state = "disconnected", wasConnected = false, busy = null, busyDetail = "", busyProg = -1;
 let frames = 0, rtt = 0, fps = 0, imgW = 16, imgH = 9, frameSeq = 0, painted = 0;
 let touchMode = localStorage.touchMode !== "0";
@@ -96,14 +96,47 @@ function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 function connect() {
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
   ws.binaryType = "arraybuffer";
-  ws.onopen = () => { send({ t: "hello", token }); if (sound) send({ t: "audio", d: true }); };
-  ws.onmessage = e => typeof e.data === "string" ? onJson(JSON.parse(e.data)) : new Uint8Array(e.data)[0] === 1 ? onAudio(e.data) : onFrame(new Blob([e.data], { type: "image/jpeg" }));
+  ws.onopen = () => { send({ t: "hello", token }); if (sound) send({ t: "audio", d: true }); startVideo(); };
+  ws.onmessage = e => {
+    if (typeof e.data === "string") return onJson(JSON.parse(e.data));
+    const kind = new Uint8Array(e.data)[0];
+    if (kind === 1) onAudio(e.data); else if (kind === 2) onVideo(e.data); else onFrame(new Blob([e.data], { type: "image/jpeg" }));
+  };
   ws.onclose = () => {
+    if (decoder && decoder.state !== "closed") decoder.close();
+    decoder = null;
     if (state !== "disconnected") { busy = "reloading"; busyProg = -1; busyDetail = ""; } // domain reload drops the socket
     state = "disconnected";
     render();
     if (!$("login").style.display || $("login").style.display === "none") setTimeout(connect, 500);
   };
+}
+
+function paint(image, w, h) {
+  if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
+  imgW = w; imgH = h;
+  screen2d.drawImage(image, 0, 0);
+  image.close();
+  frames++;
+}
+
+// Hardware video. Browsers only have VideoDecoder on localhost or https; everyone else stays on JPEG.
+let decoder = null;
+const videoConfig = { codec: "avc1.42e034", optimizeForLatency: true };
+async function startVideo() {
+  if (window.VideoDecoder && (await VideoDecoder.isConfigSupported(videoConfig)).supported) send({ t: "video", d: true });
+}
+function onVideo(data) {
+  const head = new DataView(data), key = head.getUint8(1) === 1, from = ws;
+  if (!decoder || decoder.state !== "configured") {
+    if (!key) return;
+    decoder = new VideoDecoder({
+      output: f => { paint(f, f.displayWidth, f.displayHeight); if (from === ws) send({ t: "ack", b: 4 }); },
+      error: () => { if (from === ws) startVideo(); } // starts over from a key frame
+    });
+    decoder.configure(videoConfig);
+  }
+  decoder.decode(new EncodedVideoChunk({ type: key ? "key" : "delta", timestamp: head.getFloat64(8, true) * 1000, data: new Uint8Array(data, 16) }));
 }
 
 // Decodes off the main thread. Every frame is acknowledged, painted or not: the server waits for it.
@@ -112,12 +145,7 @@ async function onFrame(blob) {
   try {
     const bmp = await createImageBitmap(blob);
     if (seq < painted) bmp.close(); // a newer frame finished first
-    else {
-      painted = seq; imgW = bmp.width; imgH = bmp.height;
-      if (view.width !== imgW || view.height !== imgH) { view.width = imgW; view.height = imgH; }
-      screen2d.transferFromImageBitmap(bmp);
-      frames++;
-    }
+    else { painted = seq; paint(bmp, bmp.width, bmp.height); }
   } catch {} // a corrupt frame is skipped
   if (from === ws) send({ t: "ack" });
 }

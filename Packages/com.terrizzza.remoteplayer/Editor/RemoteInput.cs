@@ -20,7 +20,23 @@ namespace Terrizzza.RemotePlayer
         static T Device<T>(string name) where T : InputDevice
         {
             var d = InputSystem.GetDevice(name) as T;
-            return d != null ? d : InputSystem.AddDevice<T>(name);
+            if (d != null) return d;
+            readyFrame = Time.frameCount + 1;
+            return InputSystem.AddDevice<T>(name);
+        }
+
+        // The game only listens to a new device from the next frame on, so whatever adds one has to wait for it.
+        static int readyFrame;
+
+        static void AddDevice(string type)
+        {
+            switch (type)
+            {
+                case "key": case "text": Device<Keyboard>("RemoteKeyboard"); break;
+                case "mouse": case "btn": case "scroll": Device<Mouse>("RemoteMouse"); break;
+                case "touch": Device<Touchscreen>("RemoteTouchscreen"); break;
+                case "pad": Device<Gamepad>("RemoteGamepad"); break;
+            }
         }
 
         // The client sends input while Unity is unfocused, so stop the Input System from dropping it (in-memory copy, never saved).
@@ -64,6 +80,8 @@ namespace Terrizzza.RemotePlayer
             while (pending.Count > 0)
             {
                 var (m, w, h) = pending.Peek();
+                if (m != null) AddDevice(m.t);
+                if (Time.frameCount < readyFrame) break;
                 bool isEdge = m == null || m.t == "key" || m.t == "btn" || (m.t == "touch" && m.s != "moved");
                 if (isEdge && edge) break;
                 edge |= isEdge;

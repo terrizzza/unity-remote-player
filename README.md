@@ -73,11 +73,15 @@ tool("right", button("guardar", "Guardar todo", icons.editor, () => send({ t: "c
 
 ## En el mismo ordenador
 
-Abre `http://localhost:47801` (o el lanzador de app) en el ordenador donde corre Unity y puedes tenerlo **minimizado**: sigue enviando imagen. A los visores locales les llega a resolución completa y con calidad casi sin pérdida; los de la red siguen con el ancho máximo y la calidad adaptativa de los ajustes.
+Abre `http://localhost:47801` (o el lanzador de app) en el ordenador donde corre Unity y puedes tenerlo **minimizado**: sigue enviando imagen. A los visores locales les llega a resolución completa; los de la red siguen con el ancho máximo y la calidad adaptativa de los ajustes.
+
+**En Mac, el navegador recibe vídeo H.264 por hardware**, hasta 120 fps y con unos 20 ms de retraso (medido en un M4 a 1320×2868). Solo funciona en `localhost`, porque los navegadores reservan el descodificador para páginas seguras; si abres la IP de este mismo Mac, el servidor te lleva a `localhost`. En Windows y Linux, y para los visores de la red, se usa JPEG, hasta 60 fps.
+
+Mientras alguien mira y Unity está en segundo plano, el paquete (solo en Mac) frena el repintado de las ventanas de Unity, que gastaba media GPU, y en cualquier sistema limita el juego a los FPS que se envían. Todo vuelve a la normalidad al poner Unity delante o al cerrar el último visor.
 
 ## Ajustes
 
-En *Tools › Remote Player*: activar/desactivar, puerto (por defecto **47800**; el web usa el siguiente, **47801**), token opcional, calidad JPEG, ancho máximo y FPS máximos. Se guardan en EditorPrefs, no en el proyecto, así que no ensucian tu repo.
+En *Tools › Remote Player*: activar/desactivar, puerto (por defecto **47800**; el web usa el siguiente, **47801**), token opcional, calidad JPEG, ancho máximo y FPS máximos (por encima de 60 solo cuentan para el vídeo del mismo Mac). Se guardan en EditorPrefs, no en el proyecto, así que no ensucian tu repo.
 
 ## Sonido
 
@@ -134,7 +138,9 @@ curl localhost:47801/control/refresh   # también: save, recompile, play, stop, 
 
 ## Cómo funciona
 
-TCP con mensajes `[u32 longitud][u8 tipo][datos]`: tipo 1 es JSON (comandos, input, estado), tipo 2 es un frame JPEG y tipo 3 es sonido PCM de 16 bits, solo si el visor lo pide. El navegador usa lo mismo sobre WebSocket. El servidor lee el Game view con `AsyncGPUReadback`, codifica el JPEG en otro hilo y deja como mucho 3 frames sin confirmar (4 en el mismo ordenador), bajando la calidad si la red no da para más. Al entrar o salir de Play, Unity recarga el dominio y el cliente se reconecta solo.
+TCP con mensajes `[u32 longitud][u8 tipo][datos]`: tipo 1 es JSON (comandos, input, estado), tipo 2 es un frame JPEG tipo 3 es sonido PCM de 16 bits, solo si el visor lo pide, y tipo 4 es vídeo H.264 (`[2][clave][0 ×6][f64 LE instante en ms][Annex B]`), solo si el visor manda `{"t":"video","d":true}`; se confirma con `{"t":"ack","b":4}`. El navegador usa lo mismo sobre WebSocket. El servidor lee el Game view con `AsyncGPUReadback`, codifica el JPEG en otro hilo y deja como mucho 3 frames sin confirmar (4 en el mismo ordenador), bajando la calidad si la red no da para más (como mucho una vez por segundo, para que la imagen no parpadee). Al entrar o salir de Play, Unity recarga el dominio y el cliente se reconecta solo.
+
+El vídeo lo comprime `Editor/RemotePlayerVideo.dylib`, cuyo código está en `Native~`. Para recompilarla: `Native~/build.sh "<ruta de Unity.app>"` y reiniciar el Editor.
 
 Prueba sin clientes: `python3 tools/protocol_test.py <ip> [puerto] [token]`.
 
@@ -145,11 +151,12 @@ Prueba sin clientes: `python3 tools/protocol_test.py <ip> [puerto] [token]`.
 | No conecta | Misma red, IP de *Tools › Remote Player*, el cortafuegos (macOS o Windows) debe permitir a Unity conexiones entrantes. |
 | Se ve, pero el input no hace nada | Input System instalado y *Active Input Handling* en *Input System* o *Both*. |
 | Pide token | Pon el mismo que en *Tools › Remote Player* o déjalo vacío en ambos. |
+| Va a menos de 60 fps en el mismo Mac tras actualizar el paquete | Reinicia Unity: no puede cambiar la biblioteca de vídeo mientras está abierto. |
 | Imagen negra | Debe existir un Game view (si no hay, el paquete lo abre). |
 
 ## Limitaciones
 
-- Vídeo en JPEG (no H.264): hasta ~60 fps en local, según la carga del ordenador.
+- El vídeo H.264 es solo para navegadores en el mismo Mac. La red y las apps nativas usan JPEG.
 - Los ejes de los sensores van tal cual los da CoreMotion.
 - El teclado físico en iOS no se envía.
 
@@ -174,11 +181,13 @@ Play and control the **Unity Editor** from another device on your network: brows
 2. Install `com.unity.inputsystem` and set *Active Input Handling* to *Input System Package* or *Both*. The legacy Input Manager cannot be injected.
 3. Open `http://<editor-machine-ip>:47801` in any browser on the same network. *Tools › Remote Player* shows the IP and settings (port 47800, optional token, quality, max width, FPS).
 
+**On the same Mac**, open `http://localhost:47801`: the browser gets hardware H.264, up to 120 fps with about 20 ms of delay (measured on an M4). The network, the native apps, Windows and Linux use JPEG, up to 60 fps. While someone watches and Unity is in the background, its own windows repaint less and the game is held at the streamed frame rate; both return when Unity comes to the front.
+
 **Native apps** (optional, `Client/`): build the `RemotePlayerMac` scheme (ad-hoc signed, see the commands above). For iOS pick your own team and bundle identifier in Xcode, or pass `DEVELOPMENT_TEAM=` and `PRODUCT_BUNDLE_IDENTIFIER=` to `xcodebuild`.
 
 **Security**: private IPs only, optional token, `/control/*` endpoints answer loopback only, Editor-only code (never in player builds).
 
-**Protocol**: `[u32 length][u8 type][payload]` over TCP (WebSocket for the browser); type 1 = JSON, type 2 = JPEG frame, type 3 = 16-bit PCM sound (off until the viewer asks; web client only for now). Test with `python3 tools/protocol_test.py <ip>`.
+**Protocol**: `[u32 length][u8 type][payload]` over TCP (WebSocket for the browser); type 1 = JSON, type 2 = JPEG frame, type 3 = 16-bit PCM sound (off until the viewer asks; web client only for now), type 4 = H.264 video (`[2][key][0 ×6][f64 LE capture ms][Annex B]`, browsers on the same Mac that send `{"t":"video","d":true}`; acknowledged with `{"t":"ack","b":4}`). Test with `python3 tools/protocol_test.py <ip>`.
 
 ## Licencia / License
 

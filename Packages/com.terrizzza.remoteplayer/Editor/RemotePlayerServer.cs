@@ -6,13 +6,14 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 using UnityEditor;
+using UnityEditorInternal;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 
 namespace Terrizzza.RemotePlayer
 {
-    // Wire format, both directions: [u32 big-endian length][u8 type][payload], type 1 = UTF-8 JSON, 2 = JPEG, 3 = sound.
+    // Wire format, both directions: [u32 big-endian length][u8 type][payload], type 1 = UTF-8 JSON, 2 = JPEG, 3 = sound, 4 = H.264.
     [Serializable]
     class Msg
     {
@@ -55,7 +56,10 @@ namespace Terrizzza.RemotePlayer
         static TcpListener listener;
         static readonly System.Collections.Generic.List<Client> viewers = new System.Collections.Generic.List<Client>(); // editor thread only
         static readonly ConcurrentQueue<Msg> inbox = new ConcurrentQueue<Msg>();
-        static double lastCapture, lastRepaint;
+        static double lastCapture, nextFrame;
+        static bool frameDue;
+        static int lastFrameCount;
+        static int gameRate, heldRate; // Application.targetFrameRate as the game set it, and as we left it
         static int localReadbacks, remoteReadbacks, captureSeq, encoding;
         // Reused: allocating ~10 MB per frame stalls the Editor for half a second when it is collected.
         static readonly ConcurrentQueue<byte[]> localPixels = new ConcurrentQueue<byte[]>(), remotePixels = new ConcurrentQueue<byte[]>();
@@ -66,7 +70,11 @@ namespace Terrizzza.RemotePlayer
         static int lastW, lastH;
         static EditorWindow gameView;
         internal static volatile int fpsCached = 60;
-        static int framesThisSecond;
+        // JPEG viewers get at most 60: more would only fill the network.
+        const int JpegFps = 60;
+        static int framesTaken;
+        static int StreamFps => viewers.Exists(v => v.Video) ? RemotePlayerSettings.Fps : Math.Min(RemotePlayerSettings.Fps, JpegFps);
+        static int framesThisSecond, busyFrames, calmSeconds;
         static double secondStart;
         public static int SentFps { get; private set; }
 
@@ -116,6 +124,7 @@ namespace Terrizzza.RemotePlayer
                 var l = listener;
                 new Thread(() => AcceptLoop(l)) { IsBackground = true, Name = "RemotePlayer accept" }.Start();
                 new Thread(() => TickLoop(l)) { IsBackground = true, Name = "RemotePlayer tick" }.Start();
+                StartVideo(l);
                 Status = "Listening on port " + RemotePlayerSettings.Port;
                 StartAudio();
                 StartWeb(RemotePlayerSettings.Port + 1);
@@ -144,6 +153,7 @@ namespace Terrizzza.RemotePlayer
             listener = null;
             StopWeb();
             StopAudio();
+            StopVideo();
             foreach (var v in viewers) v.Close();
             viewers.Clear();
             SpinWait.SpinUntil(() => Volatile.Read(ref encoding) == 0, 1000); // native encoders must not outlive a domain reload
@@ -197,6 +207,13 @@ namespace Terrizzza.RemotePlayer
                 || (b[0] == 169 && b[1] == 254) || (b[0] == 100 && (b[1] & 0xC0) == 64);
         }
 
+        /// Also true when the viewer used this machine's LAN address instead of localhost.
+        static bool IsSameMachine(TcpClient tcp)
+        {
+            var remote = ((IPEndPoint)tcp.Client.RemoteEndPoint).Address;
+            return IPAddress.IsLoopback(remote) || remote.Equals(((IPEndPoint)tcp.Client.LocalEndPoint).Address);
+        }
+
         static void ReadLoop(Client c)
         {
             var stream = c.Tcp.GetStream();
@@ -233,7 +250,8 @@ namespace Terrizzza.RemotePlayer
                 inbox.Enqueue(new Msg { t = "_connected", ts = c.Id });
                 return true;
             }
-            if (m.t == "ack") Interlocked.Decrement(ref c.InFlight);
+            if (m.t == "ack" && m.b == 4) c.VideoAck();
+            else if (m.t == "ack") Interlocked.Decrement(ref c.InFlight);
             else if (m.t == "ping") c.SendJson("{\"t\":\"pong\",\"ts\":" + m.ts.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "}");
             else { m.ts = c.Id; inbox.Enqueue(m); }
             return true;
@@ -294,7 +312,10 @@ namespace Terrizzza.RemotePlayer
                 SendAll(JsonUtility.ToJson(log));
             }
             AudioTick();
+            HoldWindows(viewers.Count > 0 && !InternalEditorUtility.isApplicationActive);
+            MatchGameRate();
             if (viewers.Count == 0) return;
+            fpsCached = StreamFps;
             UpdateBusy();
             int sel = SelectedSize();
             if (sel != lastSizeSel) SendSizes(sel);
@@ -307,35 +328,69 @@ namespace Terrizzza.RemotePlayer
             if (gameView == null) gameView = FindGameView();
             if (gameView == null) return;
             double now = EditorApplication.timeSinceStartup;
-            double interval = 1.0 / RemotePlayerSettings.Fps - 0.004; // slack: ticks jitter, and just missing one halves the rate
-            if (now - lastRepaint >= interval) // the Editor ticks faster than we stream; extra repaints only load the GPU
+            // The Editor ticks faster than we stream. When the game runs at our rate or less, take each of its frames exactly
+            // once; otherwise keep a fixed beat, not "so long since the last one", so that motion stays even.
+            double period = 1.0 / StreamFps;
+            int target = Application.targetFrameRate;
+            bool everyFrame = state == "playing" && target > 0 && target <= StreamFps && now < nextFrame + 0.1;
+            if (everyFrame ? Time.frameCount != lastFrameCount : now >= nextFrame)
             {
-                lastRepaint = now;
+                nextFrame = nextFrame + period < now ? now + period : nextFrame + period;
+                lastFrameCount = Time.frameCount;
+                frameDue = true;
                 gameView.Repaint();
                 if (!EditorApplication.isPlaying) EditorApplication.QueuePlayerLoopUpdate();
             }
 
-            if (now - secondStart >= 1) { SentFps = framesThisSecond; framesThisSecond = 0; secondStart = now; }
+            if (now - secondStart >= 1)
+            {
+                SentFps = framesThisSecond;
+                // Changing the quality makes flat areas visibly jump, so it moves in rare steps: down when a third of the
+                // last second's frames found every remote viewer busy, up after ten seconds without trouble.
+                if (busyFrames > Math.Min(RemotePlayerSettings.Fps, JpegFps) / 3) { quality = Math.Max(40, quality - 10); calmSeconds = 0; }
+                else if (++calmSeconds >= 10) { quality += 10; calmSeconds = 0; }
+                quality = Math.Min(quality, RemotePlayerSettings.Quality);
+                framesThisSecond = busyFrames = 0;
+                secondStart = now;
+            }
             // A readback whose source texture is destroyed mid-flight (e.g. entering Play mode) may never call back.
             if (now - lastCapture > 1) localReadbacks = remoteReadbacks = 0;
-            if (now - lastCapture < interval) return;
-            // Each viewer gets frames at its own pace; remote quality only drops when every remote viewer is behind.
-            var ready = viewers.FindAll(v => v.InFlight + (v.Local ? localReadbacks : remoteReadbacks) < (v.Local ? LocalWindow : RemoteWindow));
+            if (!frameDue) return;
+            // Each viewer gets frames at its own pace.
+            var ready = viewers.FindAll(v => !v.Video && v.InFlight + (v.Local ? localReadbacks : remoteReadbacks) < (v.Local ? LocalWindow : RemoteWindow));
             var local = ready.FindAll(v => v.Local).ToArray();
             var remote = ready.FindAll(v => !v.Local).ToArray();
-            if (viewers.Exists(v => !v.Local))
-            {
-                if (remote.Length == 0) quality = Math.Max(30, quality - 5);
-                else if (Array.Exists(remote, v => v.InFlight == 0)) quality = Math.Min(RemotePlayerSettings.Quality, quality + 1);
-            }
-            if (ready.Count == 0) return;
+            if (remote.Length == 0 && viewers.Exists(v => !v.Local && !v.Video)) busyFrames++;
+            if (ready.Count == 0 && !viewers.Exists(v => v.Video)) return;
 
             var src = targetTexField.GetValue(gameView) as RenderTexture;
             if (src == null || !src.IsCreated()) return;
             lastCapture = now;
+            frameDue = false;
             if (src.width != lastW || src.height != lastH) { lastW = src.width; lastH = src.height; SendState(state); }
+            VideoTick(src, now);
+            if (framesTaken++ % Math.Max(1, (int)Math.Round(StreamFps / (double)JpegFps)) != 0) return;
             if (local.Length > 0) Capture(src, local, src.width, LocalQuality);
             if (remote.Length > 0) Capture(src, remote, RemotePlayerSettings.MaxWidth, quality);
+        }
+
+        /// Rendering more frames than anyone sees keeps the GPU full, and then all of them come late. Only while Unity is
+        /// in the background: the game's own setting returns when it comes back or the last viewer leaves.
+        static void MatchGameRate()
+        {
+            if (!EditorApplication.isPlaying) { heldRate = 0; return; } // Unity resets it by itself
+            if (Application.targetFrameRate != heldRate) gameRate = Application.targetFrameRate; // set by the game just now
+            bool hold = viewers.Count > 0 && !InternalEditorUtility.isApplicationActive && (gameRate <= 0 || gameRate > StreamFps);
+            heldRate = hold ? StreamFps : gameRate;
+            if (Application.targetFrameRate != heldRate) Application.targetFrameRate = heldRate;
+        }
+
+        /// The Game view texture is stored top-down.
+        static void CopyUpright(RenderTexture src, RenderTexture target)
+        {
+            var prevActive = RenderTexture.active;
+            Graphics.Blit(src, target, new Vector2(1, -1), new Vector2(0, 1));
+            RenderTexture.active = prevActive; // Blit leaves the target active; releasing it then logs a warning
         }
 
         static void Capture(RenderTexture src, Client[] targets, int maxWidth, int q)
@@ -343,10 +398,7 @@ namespace Terrizzza.RemotePlayer
             int w = Math.Min(src.width, maxWidth);
             int h = Math.Max(1, src.height * w / src.width);
             var tmp = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            // The Game view texture is stored top-down; flip while scaling so the JPEG is upright.
-            var prevActive = RenderTexture.active;
-            Graphics.Blit(src, tmp, new Vector2(1, -1), new Vector2(0, 1));
-            RenderTexture.active = prevActive; // Blit leaves tmp active; releasing it then logs a warning
+            CopyUpright(src, tmp);
             bool local = targets[0].Local;
             int seq = ++captureSeq;
             if (local) localReadbacks++; else remoteReadbacks++;
@@ -413,6 +465,9 @@ namespace Terrizzza.RemotePlayer
                 case "audio":
                     if (Client.ById((int)m.ts) is Client viewer) viewer.Audio = m.d;
                     break;
+                case "video":
+                    Client.ById((int)m.ts)?.StartVideo(m.d);
+                    break;
                 case "size":
                     SelectSize(m.b);
                     break;
@@ -426,7 +481,7 @@ namespace Terrizzza.RemotePlayer
 
         static void SendAll(string json) { foreach (var v in viewers) v.SendJson(json); }
 
-        class Client
+        partial class Client
         {
             static int nextId;
             static readonly ConcurrentDictionary<int, Client> all = new ConcurrentDictionary<int, Client>();
@@ -439,7 +494,7 @@ namespace Terrizzza.RemotePlayer
             readonly object sendLock = new object();
 
             public readonly bool Local; // viewer on this same machine
-            public Client(TcpClient tcp) { Tcp = tcp; Local = IPAddress.IsLoopback(((IPEndPoint)tcp.Client.RemoteEndPoint).Address); all[Id] = this; }
+            public Client(TcpClient tcp) { Tcp = tcp; Local = IsSameMachine(tcp); all[Id] = this; }
             public static System.Collections.Generic.ICollection<Client> All => all.Values;
             public static Client ById(int id) => all.TryGetValue(id, out var c) && !c.Closed ? c : null;
 

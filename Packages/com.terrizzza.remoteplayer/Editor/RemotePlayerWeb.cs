@@ -93,6 +93,15 @@ namespace Terrizzza.RemotePlayer
                     tcp.Close();
                     return;
                 }
+                // Browsers only offer hardware video decoding on localhost (or https).
+                if (path == "/" && IsSameMachine(tcp) && !IPAddress.IsLoopback(((IPEndPoint)tcp.Client.RemoteEndPoint).Address))
+                {
+                    var redirect = Encoding.ASCII.GetBytes("HTTP/1.1 302 Found\r\nLocation: http://localhost:" + ((IPEndPoint)tcp.Client.LocalEndPoint).Port
+                        + "/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    stream.Write(redirect, 0, redirect.Length);
+                    tcp.Close();
+                    return;
+                }
                 bool page = path == "/" || path.StartsWith("/?") || path == "/index.html";
                 byte[] body = page && File.Exists(webPagePath) ? File.ReadAllBytes(webPagePath) : Encoding.UTF8.GetBytes("Not found");
                 Reply(stream, page ? "200 OK" : "404 Not Found", page ? "text/html; charset=utf-8" : "text/plain", body);
