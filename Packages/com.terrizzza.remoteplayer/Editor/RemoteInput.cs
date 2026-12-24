@@ -1,6 +1,7 @@
 #if RP_INPUTSYSTEM
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -42,7 +43,15 @@ namespace Terrizzza.RemotePlayer
         public static void Handle(Msg m, int w, int h)
         {
             LetInputThrough();
-            if (!hooked) { hooked = true; InputSystem.onAfterUpdate += Deliver; }
+            if (!hooked)
+            {
+                hooked = true;
+                InputSystem.onAfterUpdate += Deliver;
+                // With no EventSystem registered (none in the scene, or a persistent one whose duplicate was destroyed on scene load),
+                // UI Toolkit handles input itself and ignores it while unfocused. This is the switch Unity Remote uses; it has no public API.
+                typeof(UnityEngine.UIElements.VisualElement).Assembly.GetType("UnityEngine.UIElements.DefaultEventSystem")
+                    ?.GetField("IsEditorRemoteConnected", BindingFlags.Static | BindingFlags.NonPublic)?.SetValue(null, (Func<bool>)(() => true));
+            }
             pending.Enqueue((m, w, h));
         }
 
