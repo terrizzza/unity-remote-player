@@ -211,7 +211,7 @@ namespace Terrizzza.RemotePlayer
                 list = (string[])group.GetType().GetMethod("GetDisplayTexts").Invoke(group, null);
             }
             catch (Exception e) { Debug.LogWarning("[RemotePlayer] Game view sizes unavailable: " + e.Message); }
-            SendAll(JsonUtility.ToJson(new SizesMsg { list = list, sel = sel }));
+            foreach (var v in viewers) v.SendJson(JsonUtility.ToJson(new SizesMsg { list = list, sel = sel, fit = v.Id == fitOwner }));
         }
 
         static void SelectSize(int index)
@@ -224,6 +224,83 @@ namespace Terrizzza.RemotePlayer
                 gameView.Repaint();
             }
             catch (Exception e) { Debug.LogWarning("[RemotePlayer] Could not change Game view size: " + e.Message); }
+        }
+
+        // "Fit to this window": an entry of our own in that list, with the size of the window that asked last.
+        // It is on while FitPrev holds the entry to go back to; that has to survive the reload when entering Play.
+        const string FitName = "Remote Player", FitPrev = "Terrizzza.RemotePlayer.FitPrev";
+        const int FitMax = 4096; // pixels, long side
+        const double FitGrace = 10; // seconds for its viewer to reconnect
+        static int fitOwner, fitIndex = -1;
+        static double fitAlone = -1;
+
+        static void Fit(Msg m)
+        {
+            int id = (int)m.ts, prev = SessionState.GetInt(FitPrev, -1);
+            // Without "d" it is a resize or a reconnection, which must not take the size from somebody else.
+            if (!m.d && (prev < 0 || (fitOwner != id && Client.ById(fitOwner) != null))) return;
+            if (gameView == null) gameView = FindGameView();
+            float k = Math.Min(1, FitMax / Math.Max(1, Math.Max(m.x, m.y)));
+            int w = Math.Max(64, (int)(m.x * k) & ~1), h = Math.Max(64, (int)(m.y * k) & ~1);
+            try
+            {
+                var group = CurrentSizeGroup();
+                var sizeType = editorAsm.GetType("UnityEditor.GameViewSize");
+                int index = FindFit(group);
+                if (index < 0)
+                {
+                    var fixedSize = Enum.Parse(editorAsm.GetType("UnityEditor.GameViewSizeType"), "FixedResolution");
+                    group.GetType().GetMethod("AddCustomSize").Invoke(group, new[] { Activator.CreateInstance(sizeType, fixedSize, w, h, FitName) });
+                    index = FindFit(group);
+                }
+                else
+                {
+                    var size = group.GetType().GetMethod("GetGameViewSize").Invoke(group, new object[] { index });
+                    sizeType.GetProperty("width").SetValue(size, w);
+                    sizeType.GetProperty("height").SetValue(size, h);
+                }
+                int sel = SelectedSize();
+                if (prev < 0) SessionState.SetInt(FitPrev, sel == index ? 0 : Math.Max(0, sel));
+                fitIndex = index;
+                if (sel != index) SelectSize(index);
+                else gameView.Repaint();
+                fitOwner = id;
+                lastSizeSel = -2; // tell everybody
+            }
+            catch (Exception e) { Debug.LogWarning("[RemotePlayer] Could not fit the Game view: " + e.Message); }
+        }
+
+        static int FindFit(object group)
+        {
+            var get = group.GetType().GetMethod("GetGameViewSize");
+            for (int i = (int)group.GetType().GetMethod("GetTotalCount").Invoke(group, null) - 1; i >= 0; i--)
+            {
+                var size = get.Invoke(group, new object[] { i });
+                if ((string)size.GetType().GetProperty("baseText").GetValue(size) == FitName) return i;
+            }
+            return -1;
+        }
+
+        /// Ends when somebody picks another size, here or in Unity, or when its viewer does not come back.
+        static void FitTick()
+        {
+            if (SessionState.GetInt(FitPrev, -1) < 0) return;
+            if (gameView == null) gameView = FindGameView();
+            if (fitIndex < 0) try { fitIndex = FindFit(CurrentSizeGroup()); } catch { }
+            double now = EditorApplication.timeSinceStartup;
+            if (fitAlone < 0 || Client.ById(fitOwner) != null) fitAlone = now;
+            if (SelectedSize() != fitIndex) EndFit(false);
+            else if (now - fitAlone > FitGrace) EndFit(true);
+        }
+
+        static void EndFit(bool goBack)
+        {
+            int prev = SessionState.GetInt(FitPrev, -1);
+            if (prev < 0) return;
+            SessionState.EraseInt(FitPrev);
+            fitOwner = 0;
+            lastSizeSel = -2;
+            if (goBack) SelectSize(prev);
         }
     }
 }

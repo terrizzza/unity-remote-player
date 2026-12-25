@@ -46,6 +46,7 @@ Coordinates go from 0 to 1 over the picture, with **y down**.
 | `{"t":"video","d":true}` | Send H.264 instead of JPEG. Also asks for a fresh key frame after a decoding error. Ignored when the Editor cannot encode it, so keep handling JPEG. |
 | `{"t":"audio","d":true}` | Turn sound on or off for this viewer. |
 | `{"t":"size","b":3}` | Pick an entry of the Game view's resolution list. |
+| `{"t":"fit","x":1320,"y":2868,"d":true}` | Give the Game view the size of this viewer's window, in pixels (at most 4096 on the long side). The last viewer to ask with `d` has it. Without `d` it is a resize, or a claim after reconnecting, and is ignored if another viewer has it or it has ended. It ends when anybody picks another size; 10 s after its viewer leaves, the previous size returns. |
 
 ### Editor commands
 
@@ -74,7 +75,7 @@ Only delivered while the game is playing.
 |---|---|
 | `{"t":"state","s":"playing","w":1320,"h":2868}` | `s` is `editing`, `playing`, `paused` or `switching`. `w` and `h` are the Game view's size, not the picture's. |
 | `{"t":"busy","s":"compiling","d":"Assembly (3/40)","p":0.07}` | `s` is `compiling`, `importing`, `switching`, `reloading`, `working`, `errors`, or empty when idle. `p` is progress, -1 if unknown. |
-| `{"t":"sizes","list":["Free Aspect"],"sel":0}` | The Game view's resolution list. |
+| `{"t":"sizes","list":["Free Aspect"],"sel":0,"fit":false}` | The Game view's resolution list. `fit`: this viewer's window sets the size. |
 | `{"t":"log","l":0,"m":"text","st":"stack","dom":"a1b2c3d4","n":12}` | `l`: 0 log, 1 warning, 2 error. History is replayed on every connection: skip entries whose `n` you already have for the same `dom`. |
 | `{"t":"clear"}` | Empty the console: entering Play with Unity's *Clear on Play* on. |
 | `{"t":"pong","ts":123.4}` | |

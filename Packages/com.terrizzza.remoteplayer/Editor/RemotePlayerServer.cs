@@ -46,6 +46,7 @@ namespace Terrizzza.RemotePlayer
         public string t = "sizes";
         public string[] list;
         public int sel;
+        public bool fit; // this viewer's window sets the size
     }
 
     [InitializeOnLoad]
@@ -102,7 +103,7 @@ namespace Terrizzza.RemotePlayer
             if (Application.isBatchMode || AssetDatabase.IsAssetImportWorkerProcess()) return;
             AssemblyReloadEvents.beforeAssemblyReload += () => { SendBusy("reloading", null, -1); Stop(); };
             Application.logMessageReceivedThreaded += OnLog;
-            EditorApplication.quitting += Stop;
+            EditorApplication.quitting += () => { EndFit(true); Stop(); };
             EditorApplication.update += Tick;
             EditorApplication.playModeStateChanged += _ => Application.runInBackground = true;
             InitEditorControl();
@@ -324,6 +325,7 @@ namespace Terrizzza.RemotePlayer
                 if (logs.Count > LogHistory) logs.RemoveAt(0);
                 SendAll(JsonUtility.ToJson(log));
             }
+            FitTick();
             AudioTick();
             HoldWindows(viewers.Count > 0 && !InternalEditorUtility.isApplicationActive);
             MatchGameRate();
@@ -509,6 +511,9 @@ namespace Terrizzza.RemotePlayer
                     break;
                 case "size":
                     SelectSize(m.b);
+                    break;
+                case "fit":
+                    Fit(m);
                     break;
                 default:
                     if (EditorApplication.isPlaying) RemoteInput.Handle(m, lastW, lastH);

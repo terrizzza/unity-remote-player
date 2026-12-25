@@ -92,6 +92,14 @@ const logs = [], shown = [true, true, true];
 let collapse = localStorage.collapse === "1", logsQueued = false, stick = false;
 let lastLog = ["", 0];
 let sizes = [], sizeSel = -1;
+// The Game view takes this window's size. The server says who has it; remembered so that a reconnection can claim it back.
+let fitting = sessionStorage.fit === "1", fitSent = "";
+function sendFit(take) {
+  const r = $("stage").getBoundingClientRect(), x = Math.round(r.width * devicePixelRatio), y = Math.round(r.height * devicePixelRatio);
+  if (!x || !y || (!take && fitSent === x + "x" + y)) return;
+  fitSent = x + "x" + y;
+  send({ t: "fit", x, y, d: !!take });
+}
 // Picture limits for this browser: short side in pixels and Mb/s, 0 = no limit.
 let side = +localStorage.side || 0, mbps = +localStorage.mbps || 0;
 const sendQuality = () => send({ t: "quality", side, kbps: mbps * 1000 });
@@ -101,7 +109,7 @@ function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 function connect() {
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
   ws.binaryType = "arraybuffer";
-  ws.onopen = () => { send({ t: "hello", token }); if (side || mbps) sendQuality(); if (sound) send({ t: "audio", d: true }); startVideo(); };
+  ws.onopen = () => { send({ t: "hello", token }); fitSent = ""; if (fitting) sendFit(); if (side || mbps) sendQuality(); if (sound) send({ t: "audio", d: true }); startVideo(); };
   ws.onmessage = e => {
     if (typeof e.data === "string") return onJson(JSON.parse(e.data));
     bytes += e.data.byteLength;
@@ -188,7 +196,7 @@ function onJson(m) {
     case "busy": busy = m.s || null; busyDetail = m.d || ""; busyProg = m.p; break;
     case "pong": rtt = Date.now() / 1000 - m.ts; break;
     case "error": $("login").style.display = "flex"; $("lerr").textContent = m.m; break;
-    case "sizes": sizes = m.list; sizeSel = m.sel; break;
+    case "sizes": sizes = m.list; sizeSel = m.sel; fitting = !!m.fit; sessionStorage.fit = fitting ? "1" : ""; if (fitting) sendFit(); break;
     case "clear": $("clear").onclick(); break;
     case "log": {
       if (m.dom === lastLog[0] && m.n <= lastLog[1]) break; // history replayed after a reconnect
@@ -316,8 +324,11 @@ const stepBtn = tool("left", button("step", "Avanzar un frame", icons.step, () =
   ({ connected }) => stepBtn.disabled = !connected);
 
 const sizeMenu = tool("right", menu("size", "Resolución del Game view", icons.size,
-  () => sizes.map((name, i) => [i, name, i === sizeSel]), i => send({ t: "size", b: i })),
-  ({ connected }) => sizeMenu.firstChild.disabled = !connected || !sizes.length);
+  () => [["fit", "Ajustar a esta ventana", fitting], ...sizes.map((name, i) => [i, name, i === sizeSel && !fitting])],
+  v => v === "fit" ? sendFit(true) : send({ t: "size", b: v })),
+  ({ connected }) => { sizeMenu.firstChild.disabled = !connected || !sizes.length; sizeMenu.firstChild.classList.toggle("on", fitting); });
+let fitTimer;
+new ResizeObserver(() => { clearTimeout(fitTimer); fitTimer = setTimeout(() => { if (fitting) sendFit(); }, 200); }).observe($("stage"));
 // Resolution and data for this browser only; the Game view itself does not change.
 const qualityBtn = tool("right", menu("quality", "Calidad de imagen en este navegador", icons.quality, () => [
   [null, "Resolución"], ...[[0, "Máxima"], [1080, "1080p"], [720, "720p"], [540, "540p"], [360, "360p"]].map(([v, label]) => [{ side: v }, label, v === side]),
