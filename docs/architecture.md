@@ -39,7 +39,7 @@ Inside `Packages/com.terrizzza.remoteplayer/`. `RemotePlayerServer` is one stati
 
 Unity ignores folders ending in `~`: `Web~` is served from disk and `Native~` is only source code.
 
-Outside the package: `Client/` has the SwiftUI apps (`Shared/` is common to both) and `tools/protocol_test.py` the end-to-end test.
+Outside the package: `Client/` has the SwiftUI apps (`Shared/` is common to both), `Client/Desktop/` (Electron) and `Client/Android/` (WebView), which open the web client and share the form in `Client/Desktop/ui/`, and `tools/protocol_test.py` the end-to-end test.
 
 ## Threads
 

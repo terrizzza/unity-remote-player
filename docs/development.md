@@ -65,9 +65,11 @@ It makes a universal binary (Apple silicon and Intel). Restart Unity afterwards.
 
 `Client/RemotePlayer.xcodeproj` is generated from `Client/project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen). After adding files or settings, edit the `.yml` and run `xcodegen` inside `Client/`. The build commands are in the [README](../README.md#native-apps-optional).
 
+The Electron and Android apps call `toggleSound`, `send`, `sound` and `state` of `index.html` by name: keep them when you change it.
+
 ## Conventions
 
-- Smallest change that solves the whole problem. No new dependencies: the package, the web client and the test have none.
+- Smallest change that solves the whole problem. No new dependencies: the package, the web client and the test have none. Electron stays inside `Client/Desktop/`.
 - Comments explain what the code cannot show, usually a Unity quirk.
 - A deliberate limit gets `shortcut: <the limit>, <when to upgrade>`.
 - New files in the package need their `.meta`. Let Unity create it.

@@ -46,9 +46,9 @@ JSON means the server is running. If the user changed the port in *Tools › Rem
 
 It is meant for the local network. From outside, the way is a WireGuard or Tailscale tunnel. Never forward the ports on a router or expose them through a public proxy.
 
-## Optional: native apps (macOS only, needs Xcode)
+## Optional: native apps
 
-Only if the user asks. The commands are in the [README](README.md#native-apps-optional). iOS needs the user's own Apple team and a unique bundle id: ask for them.
+Only if the user asks. The commands are in the [README](README.md#native-apps-optional). The Apple apps need a Mac with Xcode, Windows and Linux need Node.js, and Android needs its SDK. iOS needs the user's own Apple team and a unique bundle id: ask for them.
 
 ## Do not
 
@@ -92,6 +92,8 @@ Read [docs/architecture.md](docs/architecture.md) before changing the package: i
 | Taps, keys, gamepad | `Editor/RemoteInput.cs` |
 | HTTP, WebSocket, `/control` | `Editor/RemotePlayerWeb.cs`, `Editor/RemotePlayerEditorControl.cs` |
 | macOS and iOS apps | `Client/` (`project.yml` generates the Xcode project) |
+| Windows and Linux app | `Client/Desktop/` (Electron around the web client) |
+| Android app | `Client/Android/` (WebView around the web client, plus sensors) |
 
 Rules:
 

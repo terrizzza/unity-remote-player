@@ -14,3 +14,9 @@ xcuserdata/
 [Ll]ogs/
 UserSettings/
 __pycache__/
+# Electron and Android clients
+node_modules/
+dist/
+.gradle/
+.kotlin/
+local.properties

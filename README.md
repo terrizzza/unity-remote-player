@@ -51,7 +51,7 @@ https://github.com/terrizzza/remote-player-for-unity.git?path=/Packages/com.terr
 | **Unity Editor** (the server) | Unity 6 on macOS, Windows or Linux | macOS with Apple silicon. **Windows and Linux are supported in code but have not been run yet**. |
 | **Viewer** | Any device with a modern browser: Windows, macOS, Linux, Android, iPhone, iPad… | Chrome and Edge on Windows 11; Chrome, Firefox and WebKit (Safari's engine, at iPhone and iPad sizes) on macOS |
 
-The package is C# and the web client is a single page, with nothing to install on the viewing device. The Swift code in this repo is only the [optional native apps](#native-apps-optional) for Apple devices.
+The package is C# and the web client is a single page, with nothing to install on the viewing device. The rest of the code in this repo is the [optional apps](#native-apps-optional).
 
 ## What the browser gives you
 
@@ -111,7 +111,7 @@ The package creates virtual **Input System** devices: keyboard, mouse, touchscre
 | Setting | Default | |
 |---|---|---|
 | Server enabled | On | |
-| Port | 47800 | Native apps. The browser uses the next one, 47801. |
+| Port | 47800 | Swift apps. The browser, Electron and Android use the next one, 47801. |
 | Token | Empty | If set, every viewer has to enter it. |
 | JPEG quality | 70 | The highest it may reach on the network. |
 | Max width | 1280 | For network viewers. |
@@ -119,7 +119,11 @@ The package creates virtual **Input System** devices: keyboard, mouse, touchscre
 
 ## Native apps (optional)
 
-SwiftUI clients in [`Client/`](Client), for macOS 14 and iOS/iPadOS 17 or newer. They add native multitouch (up to 10 fingers) and motion sensors. They have no sound and no H.264 yet. You need Xcode.
+In [`Client/`](Client). None is needed: the browser does the job.
+
+### Apple
+
+SwiftUI clients for macOS 14 and iOS/iPadOS 17 or newer. They add native multitouch (up to 10 fingers) and motion sensors. They have no sound and no H.264 yet. You need Xcode.
 
 **macOS**, no Apple account needed:
 
@@ -135,6 +139,30 @@ open "build/Build/Products/Release/Remote Player for Unity.app"
 xcodebuild -project Client/RemotePlayer.xcodeproj -scheme RemotePlayeriOS -destination 'generic/platform=iOS' \
   -allowProvisioningUpdates DEVELOPMENT_TEAM=<TEAM_ID> PRODUCT_BUNDLE_IDENTIFIER=com.yourname.remoteplayer build
 ```
+
+### Windows and Linux
+
+The web client in an Electron window. It remembers the address, starts with sound and leaves browser shortcuts to the game. F10 changes computer and F11 is full screen. You need Node.js.
+
+```sh
+cd Client/Desktop
+npm install
+npm start          # try it
+npm run dist       # portable .exe and .AppImage for x64, in dist/
+```
+
+### Android
+
+The web client in a full-screen app, for Android 11 or newer. It adds motion sensors and starts with sound. Back changes computer. You need JDK 17 or newer and the Android SDK, with `ANDROID_HOME` pointing at it.
+
+```sh
+cd Client/Android
+./gradlew assembleDebug
+adb install app/build/outputs/apk/debug/app-debug.apk
+```
+
+> [!NOTE]
+> The Windows, Linux and Android apps build, but have not been run on those systems yet. The Electron one has been tried on macOS.
 
 ## For scripts and AI agents
 
