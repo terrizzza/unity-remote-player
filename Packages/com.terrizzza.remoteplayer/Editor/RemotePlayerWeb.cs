@@ -205,13 +205,15 @@ namespace Terrizzza.RemotePlayer
         {
             lastSizeSel = sel;
             string[] list = Array.Empty<string>();
+            int own = -1;
             try
             {
                 var group = CurrentSizeGroup();
                 list = (string[])group.GetType().GetMethod("GetDisplayTexts").Invoke(group, null);
+                own = FindFit(group);
             }
             catch (Exception e) { Debug.LogWarning("[RemotePlayer] Game view sizes unavailable: " + e.Message); }
-            foreach (var v in viewers) v.SendJson(JsonUtility.ToJson(new SizesMsg { list = list, sel = sel, fit = v.Id == fitOwner }));
+            foreach (var v in viewers) v.SendJson(JsonUtility.ToJson(new SizesMsg { list = list, sel = sel, fit = v.Id == fitOwner, own = own }));
         }
 
         static void SelectSize(int index)
@@ -239,6 +241,7 @@ namespace Terrizzza.RemotePlayer
             int id = (int)m.ts, prev = SessionState.GetInt(FitPrev, -1);
             // Without "d" it is a resize or a reconnection, which must not take the size from somebody else.
             if (!m.d && (prev < 0 || (fitOwner != id && Client.ById(fitOwner) != null))) return;
+            if (m.x <= 0 || m.y <= 0) { if (fitOwner == id) EndFit(true); return; }
             if (gameView == null) gameView = FindGameView();
             float k = Math.Min(1, FitMax / Math.Max(1, Math.Max(m.x, m.y)));
             int w = Math.Max(64, (int)(m.x * k) & ~1), h = Math.Max(64, (int)(m.y * k) & ~1);

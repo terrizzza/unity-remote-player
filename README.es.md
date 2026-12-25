@@ -58,7 +58,8 @@ El paquete es C# y el cliente web es una sola página: no hay que instalar nada 
 | Botón | Qué hace |
 |---|---|
 | Play, Pause, Step | Lo mismo que en Unity. Si está compilando, Play espera y arranca al terminar. |
-| Resolución del Game view | La lista de Unity. La cambia en el Editor, para todos. **Ajustar a esta ventana** hace que el juego siga el tamaño de tu ventana; manda el último que la elija. |
+| Ajustar a esta ventana | El juego toma el tamaño de tu ventana y la sigue. Para todos: manda el último que lo pulse. Otra pulsación vuelve a lo anterior. |
+| Resolución del Game view | La lista de Unity. La cambia en el Editor, para todos. |
 | Calidad de imagen | Resolución (1080p a 360p) y límite de datos (40 a 2 Mb/s), **solo en ese navegador**. |
 | Ratón = táctil | Activado por defecto: el clic llega al juego como toque. Desactívalo para enviar un ratón. |
 | Sonido | Apagado por defecto, y en cada visita, porque los navegadores exigen un clic. |

@@ -89,6 +89,8 @@ _, sizes = view(s, 1); assert not sizes["fit"], "the previous viewer still think
 send(s, {"t": "size", "b": before["sel"]}); view(s, 1)
 send(other, {"t": "fit", "x": 320, "y": 400}); _, sizes = view(connect())
 assert sizes["sel"] == before["sel"] and not sizes["fit"], "picking a size did not end it"
+send(other, {"t": "fit", "x": 300, "y": 400, "d": True}); view(other, 1)
+send(other, {"t": "fit"}); _, sizes = view(other); assert sizes["sel"] == before["sel"], "not given up"
 send(other, {"t": "fit", "x": 300, "y": 400, "d": True}); view(other, 1); other.close()
 time.sleep(12); _, sizes = view(connect())
 assert sizes["sel"] == before["sel"], "did not go back when its viewer left"

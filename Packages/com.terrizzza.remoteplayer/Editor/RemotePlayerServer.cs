@@ -47,6 +47,7 @@ namespace Terrizzza.RemotePlayer
         public string[] list;
         public int sel;
         public bool fit; // this viewer's window sets the size
+        public int own; // our entry in the list, -1 if none
     }
 
     [InitializeOnLoad]

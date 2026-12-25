@@ -58,7 +58,8 @@ The package is C# and the web client is a single page, with nothing to install o
 | Button | What it does |
 |---|---|
 | Play, Pause, Step | The same as in Unity. While scripts compile, Play waits and starts when they finish. |
-| Game view size | Unity's own resolution list. Changes it in the Editor, for everybody. **Ajustar a esta ventana** (fit to this window) makes the game follow the size of your window; the last one to pick it wins. |
+| Fit to this window | The game takes the size of your window and follows it. For everybody: the last one to press it wins. Press again to go back. |
+| Game view size | Unity's own resolution list. Changes it in the Editor, for everybody. |
 | Picture quality | Resolution (1080p to 360p) and data limit (40 to 2 Mb/s), **for this browser only**. |
 | Mouse = touch | On by default: clicks reach the game as touches. Turn it off to send a mouse. |
 | Sound | Off by default, and off again on each visit because browsers require a click. |
