@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end check against a running Editor: stream, Play/Stop, key, mouse, touch, gamepad.
+"""End-to-end check against a running Editor: stream, Play/Stop, picture limits, key, mouse, touch, gamepad.
 Usage: protocol_test.py [host] [port] [token]"""
 import json, socket, struct, sys, time
 
@@ -42,6 +42,12 @@ def pump(s, seconds, want_state=None):
             if want_state and state == want_state: return frames, state, jpg
     return frames, state, jpg
 
+def short_side(jpg):
+    i = 2
+    while jpg[i + 1] not in (0xC0, 0xC2):
+        i += 2 + struct.unpack(">H", jpg[i + 2:i + 4])[0]
+    return min(struct.unpack(">HH", jpg[i + 5:i + 9]))
+
 def reconnect_until(state, timeout=60):
     end = time.time() + timeout
     while time.time() < end:
@@ -66,6 +72,13 @@ s = reconnect_until("playing")
 frames, _, jpg = pump(s, 3)
 open("/tmp/urp-frame-play.jpg", "wb").write(jpg)
 print(f"OK playing, {frames / 3:.0f} fps")
+
+send(s, {"t": "quality", "side": 240, "kbps": 3000}); pump(s, 1)
+frames, _, jpg = pump(s, 3)
+assert abs(short_side(jpg) - 240) <= 1, f"quality ignored: {short_side(jpg)}p"
+assert frames * len(jpg) * 8 / 3 < 3000000 * 1.5, "data limit ignored"
+print(f"OK 240p and 3 Mb/s at most: {frames / 3:.0f} fps, {frames * len(jpg) * 8 / 3e6:.1f} Mb/s")
+send(s, {"t": "quality"}); pump(s, 1)
 
 for msg in [
     {"t": "key", "k": "Space", "d": True}, {"t": "key", "k": "Space", "d": False},
