@@ -2,7 +2,21 @@
   "name": "com.terrizzza.remoteplayer",
   "version": "0.1.0",
   "displayName": "Remote Player for Unity",
-  "description": "Editor-only server that streams the Game view and receives Play/Stop/Pause/Step plus keyboard, mouse, touch, gamepad and sensor input from the macOS/iOS apps or any browser on the local network.",
+  "description": "Play and control the Unity Editor from any browser, Mac, iPhone or iPad on your network. Streams the Game view and receives keyboard, mouse, touch, gamepad and sensor input. Editor only: nothing goes into your builds.",
   "unity": "6000.0",
+  "keywords": [
+    "remote",
+    "streaming",
+    "game view",
+    "input",
+    "mobile",
+    "ai agents"
+  ],
+  "author": {
+    "name": "terrizzza",
+    "url": "https://terrizzza.com"
+  },
+  "documentationUrl": "https://github.com/terrizzza/remote-player-for-unity#readme",
+  "licensesUrl": "https://github.com/terrizzza/remote-player-for-unity/blob/main/LICENSE",
   "dependencies": {}
 }

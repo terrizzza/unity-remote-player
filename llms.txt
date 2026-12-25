@@ -1,0 +1,21 @@
+# Remote Player for Unity
+
+> Unity Editor package (Unity 6+, MIT) that streams the Game view to any browser, Mac, iPhone or iPad on the local network and sends keyboard, mouse, touch, gamepad and motion input back. It also lets scripts and AI agents compile, play and stop the Editor over HTTP from the same machine.
+
+- Install: https://github.com/terrizzza/remote-player-for-unity.git?path=/Packages/com.terrizzza.remoteplayer
+- Web client: http://localhost:47801 on the machine running Unity, http://<LAN-IP>:47801 from other devices
+- Input reaches only the Input System package, not the legacy Input Manager
+- Editor only, never in builds. Local network only; from outside, through a WireGuard or Tailscale tunnel
+
+## For agents
+- [AGENTS.md](AGENTS.md): install it in a project step by step, control a running Editor, work on this repo
+
+## Documentation
+- [README.md](README.md): user guide in English
+- [README.es.md](README.es.md): user guide in Spanish
+- [docs/architecture.md](docs/architecture.md): file map, threads, a frame's journey, Unity quirks
+- [docs/protocol.md](docs/protocol.md): every TCP, WebSocket and HTTP message
+- [docs/development.md](docs/development.md): set up, test, extend, rebuild the native library
+
+## Author
+- [terrizzza](https://terrizzza.com), author of [Pocket Dunk](https://pocketdunk.terrizzza.com/en/), a free basketball game for iOS and Android

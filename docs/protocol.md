@@ -1,0 +1,107 @@
+# Protocol
+
+[README](../README.md) · [Architecture](architecture.md) · **Protocol** · [Development](development.md)
+
+Everything a client needs. The reference implementations are [`index.html`](../Packages/com.terrizzza.remoteplayer/Web~/index.html) (WebSocket), [`RemoteSession.swift`](../Client/Shared/RemoteSession.swift) (TCP) and [`protocol_test.py`](../tools/protocol_test.py) (TCP, about 100 lines).
+
+## Transport
+
+| | Address | Framing |
+|---|---|---|
+| TCP | port 47800 | `[u32 big-endian length][u8 type][payload]`. The length counts the type byte. |
+| WebSocket | `ws://<host>:47801/ws` | Text frames are JSON. Binary frames are pictures or sound, without the type byte. |
+
+A client may send at most 64 KB per message, and only JSON. WebSocket messages must not be fragmented.
+
+| Type | Payload | First byte |
+|---|---|---|
+| 1 | JSON, UTF-8, both directions | |
+| 2 | JPEG frame | `0xFF` |
+| 3 | Sound | `1` |
+| 4 | H.264 frame | `2` |
+
+WebSocket clients tell binary messages apart by that first byte.
+
+## Session
+
+1. Connect and send `{"t":"hello","token":""}`. It must be the first message.
+2. A wrong token gets `{"t":"error","m":"bad token"}` and the connection closes.
+3. The server replays the recent console, then sends `busy`, `sizes` and `state`, and starts streaming.
+4. **Acknowledge every frame.** The server stops after a few unacknowledged ones: 3 JPEG frames on the network, 4 on the same machine, 5 of H.264.
+
+**Expect to be disconnected.** Unity reloads its scripting domain when it enters Play or recompiles, and that closes every socket. Reconnect after half a second and say hello again. Settings such as `video`, `audio` and `quality` belong to the connection, so send them again too.
+
+## Client to server
+
+Coordinates go from 0 to 1 over the picture, with **y down**.
+
+### Session and picture
+
+| Message | Meaning |
+|---|---|
+| `{"t":"ack"}` | JPEG frame received. |
+| `{"t":"ack","b":4}` | H.264 frame decoded. |
+| `{"t":"ping","ts":123.4}` | Answered with `{"t":"pong","ts":123.4}`. |
+| `{"t":"quality","side":720,"kbps":10000}` | Limits for this viewer: short side in pixels (120 or more) and picture data in kb/s (500 or more). 0 or missing means no limit. |
+| `{"t":"video","d":true}` | Send H.264 instead of JPEG. Also asks for a fresh key frame after a decoding error. Ignored when the Editor cannot encode it, so keep handling JPEG. |
+| `{"t":"audio","d":true}` | Turn sound on or off for this viewer. |
+| `{"t":"size","b":3}` | Pick an entry of the Game view's resolution list. |
+
+### Editor commands
+
+`{"t":"cmd","c":"play"}`. Commands: `play`, `stop`, `pause` (toggles), `step`, `refresh`, `save`, `recompile`, `restart`, `quit`.
+
+`play` during a compilation waits for it to finish. `restart` while playing only stops Play: send it again once the state is `editing`.
+
+### Input
+
+Only delivered while the game is playing.
+
+| Message | Fields |
+|---|---|
+| `{"t":"touch","b":0,"s":"began","x":0.5,"y":0.5}` | `b` finger, `s` one of `began`, `moved`, `ended`, `canceled`. |
+| `{"t":"mouse","x":0.5,"y":0.5}` | Pointer position. |
+| `{"t":"btn","b":0,"d":true}` | Mouse button: 0 left, 1 right, 2 middle, 3 forward, 4 back. `d` is down. |
+| `{"t":"scroll","x":0,"y":-120}` | Wheel. |
+| `{"t":"key","k":"Space","d":true}` | `k` is a name of `UnityEngine.InputSystem.Key`. |
+| `{"t":"text","s":"ñ"}` | Typed text, for input fields. |
+| `{"t":"pad","b":64,"lx":0,"ly":0,"rx":0,"ry":0,"lt":0,"rt":0}` | Whole gamepad state. `b` is a mask in the bit order of `GamepadButton`: up, down, left, right, north, east, south, west, left stick, right stick, left shoulder, right shoulder, start, select. |
+| `{"t":"motion","v":[ax,ay,az,gx,gy,gz,qx,qy,qz,qw]}` | Acceleration, angular velocity and attitude. |
+
+## Server to client
+
+| Message | Fields |
+|---|---|
+| `{"t":"state","s":"playing","w":1320,"h":2868}` | `s` is `editing`, `playing`, `paused` or `switching`. `w` and `h` are the Game view's size, not the picture's. |
+| `{"t":"busy","s":"compiling","d":"Assembly (3/40)","p":0.07}` | `s` is `compiling`, `importing`, `switching`, `reloading`, `working`, `errors`, or empty when idle. `p` is progress, -1 if unknown. |
+| `{"t":"sizes","list":["Free Aspect"],"sel":0}` | The Game view's resolution list. |
+| `{"t":"log","l":0,"m":"text","st":"stack","dom":"a1b2c3d4","n":12}` | `l`: 0 log, 1 warning, 2 error. History is replayed on every connection: skip entries whose `n` you already have for the same `dom`. |
+| `{"t":"pong","ts":123.4}` | |
+| `{"t":"error","m":"bad token"}` | |
+
+### H.264 frame
+
+`[2][key][0 ×6][f64 little-endian capture time in ms][Annex B]`
+
+`key` is 1 for a key frame, which carries its SPS and PPS. Constrained Baseline, frames never reordered. Key frames come only when needed, so after an error ask for one with `video`. A change of size starts with a key frame.
+
+### Sound
+
+`[1][channels][0][0][i32 little-endian sample rate][16-bit little-endian PCM, interleaved]`
+
+About 1.5 Mb/s in 48 kHz stereo. It does not count towards the data limit.
+
+## HTTP
+
+| Path on 47801 | |
+|---|---|
+| `/` | The web client. |
+| `/ws` | WebSocket. Requests from other websites get a 403. |
+| `/control/status` | `{"state","compiling","importing","compileErrors","pendingPlay","focused"}` |
+| `/control/<command>` | `play`, `stop`, `refresh`, `save`, `recompile`, `restart` or `quit`. Answers `{"ok":true}` at once, before running it: poll `status` for the result. |
+
+`/control/*` only answers the computer running Unity.
+
+---
+
+<p align="center"><a href="https://pocketdunk.terrizzza.com/en/"><img src="../.github/pocket-dunk-firma.png" width="100%" alt="Pocket Dunk: Infinite Basketball, on the App Store and Google Play"></a></p>
