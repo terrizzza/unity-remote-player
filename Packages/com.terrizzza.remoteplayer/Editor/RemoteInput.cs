@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -111,9 +112,16 @@ namespace Terrizzza.RemotePlayer
                     if (!Enum.TryParse(m.k, out Key key) || key == Key.None) return;
                     keys.Set(key, m.d);
                     Change(Device<Keyboard>("RemoteKeyboard"), keys);
+                    QueueKey(key, m.d);
                     break;
                 case "text":
-                    foreach (var ch in m.s ?? "") Device<Keyboard>("RemoteKeyboard").OnTextInput(ch);
+                    foreach (var ch in m.s ?? "")
+                    {
+                        Device<Keyboard>("RemoteKeyboard").OnTextInput(ch);
+                        if (char.IsControl(ch)) continue; // the macOS app sends Backspace as text too
+                        // Ctrl+A is a shortcut, not an "a"; Ctrl+Alt is AltGr, which does type.
+                        if (!Held(Key.LeftCtrl, Key.RightCtrl) || Held(Key.LeftAlt, Key.RightAlt)) QueueChar(ch);
+                    }
                     break;
                 case "mouse":
                     mouse.delta = pos - lastMouse;
@@ -150,6 +158,31 @@ namespace Terrizzza.RemotePlayer
                     break;
             }
         }
+
+        static bool Held(Key left, Key right)
+        {
+            var keyboard = Device<Keyboard>("RemoteKeyboard");
+            return keyboard[left].isPressed || keyboard[right].isPressed;
+        }
+
+        // Input fields (uGUI, TextMeshPro, UI Toolkit) and OnGUI read IMGUI events, never Input System devices.
+        static void QueueKey(Key key, bool down)
+        {
+            // Every other key an input field reacts to has the same name in both enums.
+            string name = key == Key.Enter ? "Return" : key == Key.NumpadEnter ? "KeypadEnter" : key.ToString();
+            if (!Enum.TryParse(name, out KeyCode code)) return;
+            var modifiers = EventModifiers.None;
+            if (Held(Key.LeftShift, Key.RightShift)) modifiers |= EventModifiers.Shift;
+            if (Held(Key.LeftCtrl, Key.RightCtrl)) modifiers |= EventModifiers.Control;
+            if (Held(Key.LeftAlt, Key.RightAlt)) modifiers |= EventModifiers.Alt;
+            if (Held(Key.LeftMeta, Key.RightMeta)) modifiers |= EventModifiers.Command;
+            // UI Toolkit only deletes and moves the caret when these carry the flag, as the real ones do.
+            if (code == KeyCode.Backspace || code == KeyCode.Delete || (code >= KeyCode.UpArrow && code <= KeyCode.F15)) modifiers |= EventModifiers.FunctionKey;
+            EditorGUIUtility.QueueGameViewInputEvent(new Event { type = down ? EventType.KeyDown : EventType.KeyUp, keyCode = code, modifiers = modifiers });
+            if (down && (key == Key.Enter || key == Key.NumpadEnter)) QueueChar('\n'); // multiline fields wait for the character
+        }
+
+        static void QueueChar(char ch) => EditorGUIUtility.QueueGameViewInputEvent(new Event { type = EventType.KeyDown, character = ch });
 
         // Games read Pointer.current, Gamepad.current…; only native events set it, so set it ourselves.
         static void Change<T>(InputDevice device, T state) where T : struct

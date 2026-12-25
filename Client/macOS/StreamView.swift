@@ -99,7 +99,7 @@ final class InputView: NSView {
     }
 
     override func keyDown(with e: NSEvent) {
-        if !e.isARepeat, let k = macKeyToUnity[e.keyCode] { session?.send(["t": "key", "k": k, "d": true]) }
+        if let k = macKeyToUnity[e.keyCode] { session?.send(["t": "key", "k": k, "d": true]) }
         if let s = e.characters, !s.isEmpty, s.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value < 0xF700 }) {
             session?.send(["t": "text", "s": s])
         }

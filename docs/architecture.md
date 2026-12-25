@@ -75,6 +75,7 @@ Each of these cost a bug. Check here before "simplifying" the code.
 - A new device is only heard from the next frame on. Input waits for it, or the first tap would be lost.
 - A finger that never lifts hides every later press. Each touch gets a fresh id, and everything is released when a viewer leaves.
 - UI Toolkit ignores input while unfocused unless an internal switch, the one Unity Remote uses, is on.
+- Input fields (uGUI, TextMeshPro, UI Toolkit) read IMGUI events, not Input System devices. Keys and text are also queued with `EditorGUIUtility.QueueGameViewInputEvent`.
 
 **Picture**
 
