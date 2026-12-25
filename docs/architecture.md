@@ -96,7 +96,7 @@ Each of these cost a bug. Check here before "simplifying" the code.
 
 **Browser**
 
-- `VideoDecoder` only exists on `localhost` or https. That is why LAN viewers get JPEG.
+- `VideoDecoder` only exists on `localhost` or https. That is why LAN viewers get JPEG. The Electron app declares `http` a secure scheme to get H.264, and in exchange denies every permission a page can ask for.
 - `/ws` and `/control/*` reject requests that come from other websites.
 
 ## Known shortcuts

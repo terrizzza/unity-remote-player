@@ -1,9 +1,12 @@
 // Window around the web client that the Unity package serves. Everything else lives in index.html.
-const { app, BrowserWindow, Menu } = require("electron");
+const { app, BrowserWindow, Menu, protocol } = require("electron");
 const path = require("path");
 
 // Rejects when the form connects by itself before it finishes loading: not an error.
 const showForm = (win, hash) => win.loadFile(path.join(__dirname, "ui", "connect.html"), { hash }).catch(() => {});
+
+// Chromium only decodes video in hardware on secure pages and the server has no https. This window opens nothing else.
+protocol.registerSchemesAsPrivileged([{ scheme: "http", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null); // its shortcuts (Ctrl+R, Ctrl+W…) belong to the game
@@ -13,6 +16,7 @@ app.whenReady().then(() => {
   });
   const page = win.webContents;
 
+  page.session.setPermissionRequestHandler((_, permission, done) => done(false)); // a secure page could use the microphone or camera
   page.setWindowOpenHandler(() => ({ action: "deny" }));
   // Loaded from here, or the server takes the form for a foreign website and answers 403.
   page.on("will-navigate", (e, url) => { e.preventDefault(); if (url.startsWith("http://")) win.loadURL(url).catch(() => {}); });

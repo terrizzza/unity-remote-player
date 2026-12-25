@@ -90,9 +90,10 @@ open -na "Google Chrome" --args --app=http://<IP>:47801       # macOS
 | Visor | Imagen | Hasta |
 |---|---|---|
 | Navegador en el mismo Mac, en `localhost` | H.264 por hardware, resolución completa | Sin límite. Medido: 120 fps, unos 20 ms de retraso |
-| Todo lo demás: red, apps nativas, Unity en Windows o Linux | JPEG | Sin límite: lo que aguanten la red, la CPU y el visor |
+| [App de Windows y Linux](#windows-y-linux), por red | H.264 por hardware, resolución completa | Sin límite. Medido en Windows 11: 120 fps y 14 Mb/s a 640×1124 |
+| Todo lo demás: navegadores de la red, las otras apps, Unity en Windows o Linux | JPEG | Sin límite: lo que aguanten la red, la CPU y el visor |
 
-Medido en un M4 con un juego a 1320×2868. Los navegadores solo dejan descodificar vídeo por hardware a las páginas seguras: `localhost` lo es y una dirección de la red no. Si abres la IP de este mismo Mac, el servidor te lleva a `localhost`.
+Medido en un M4 con un juego a 1320×2868. Los navegadores solo dejan descodificar vídeo por hardware a las páginas seguras: `localhost` lo es y una dirección de la red no. La app de Windows y Linux no tiene esa restricción. Si abres la IP de este mismo Mac, el servidor te lleva a `localhost`.
 
 **¿Va a tirones por Wi-Fi?** Baja primero la resolución, a 720p o 540p. El límite de datos es para conexiones flojas: con JPEG se paga en fps. Sin límite, el servidor ya baja solo la calidad JPEG cuando la red no da para más.
 
@@ -115,7 +116,7 @@ El paquete crea dispositivos virtuales del **Input System**: teclado, ratón, pa
 | Port | 47800 | Apps Swift. El navegador, Electron y Android usan el siguiente, 47801. |
 | Token | Vacío | Si lo pones, todos los visores deben escribirlo. |
 | JPEG quality | 70 | El máximo al que puede llegar por red. |
-| Max width | 1280 | Para los visores de la red. |
+| Max width | 1280 | Para los visores de la red que reciben JPEG. |
 
 ## Apps nativas (opcional)
 
@@ -142,7 +143,7 @@ xcodebuild -project Client/RemotePlayer.xcodeproj -scheme RemotePlayeriOS -desti
 
 ### Windows y Linux
 
-El cliente web en una ventana de Electron. Recuerda la dirección, arranca con sonido y deja al juego los atajos del navegador. F10 cambia de ordenador y F11 es pantalla completa. Necesitas Node.js.
+El cliente web en una ventana de Electron. Recibe H.264 por la red, recuerda la dirección, arranca con sonido y deja al juego los atajos del navegador. F10 cambia de ordenador y F11 es pantalla completa. Necesitas Node.js.
 
 ```sh
 cd Client/Desktop
@@ -195,7 +196,7 @@ Es una herramienta de desarrollo **para tu red local**:
 
 ## Limitaciones
 
-- El H.264 necesita Unity en un Mac y es solo para navegadores en ese mismo Mac, y todos comparten el mismo vídeo, con los límites más bajos que haya elegido cualquiera.
+- El H.264 necesita Unity en un Mac y es solo para navegadores en ese mismo Mac y para la app de Windows y Linux. Todos comparten el mismo vídeo, con los límites más bajos que haya elegido cualquiera.
 - Los ejes de los sensores llegan como los da CoreMotion, sin adaptar a los de Unity.
 - La app de iOS no envía el teclado físico.
 

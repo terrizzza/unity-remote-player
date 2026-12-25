@@ -90,9 +90,10 @@ open -na "Google Chrome" --args --app=http://<IP>:47801       # macOS
 | Viewer | Picture | Up to |
 |---|---|---|
 | Browser on the same Mac, at `localhost` | Hardware H.264, full resolution | No limit. Measured: 120 fps, about 20 ms of delay |
-| Everything else: network, native apps, Unity on Windows or Linux | JPEG | No limit: whatever the network, the CPU and the viewer can take |
+| [Windows and Linux app](#windows-and-linux), over the network | Hardware H.264, full resolution | No limit. Measured on Windows 11: 120 fps and 14 Mb/s at 640×1124 |
+| Everything else: browsers on the network, the other apps, Unity on Windows or Linux | JPEG | No limit: whatever the network, the CPU and the viewer can take |
 
-Measured on an M4 with a 1320×2868 game. Browsers only let secure pages decode video in hardware, and `localhost` counts as one while a LAN address does not. If you open this same Mac's LAN address, the server sends you to `localhost`.
+Measured on an M4 with a 1320×2868 game. Browsers only let secure pages decode video in hardware, and `localhost` counts as one while a LAN address does not. The Windows and Linux app does not have that restriction. If you open this same Mac's LAN address, the server sends you to `localhost`.
 
 **Choppy over Wi-Fi?** Lower the resolution first, to 720p or 540p. A data limit is for poor connections: JPEG pays for it in frames. Without a limit, the server already lowers the JPEG quality when the network cannot keep up.
 
@@ -115,7 +116,7 @@ The package creates virtual **Input System** devices: keyboard, mouse, touchscre
 | Port | 47800 | Swift apps. The browser, Electron and Android use the next one, 47801. |
 | Token | Empty | If set, every viewer has to enter it. |
 | JPEG quality | 70 | The highest it may reach on the network. |
-| Max width | 1280 | For network viewers. |
+| Max width | 1280 | For network viewers that get JPEG. |
 
 ## Native apps (optional)
 
@@ -142,7 +143,7 @@ xcodebuild -project Client/RemotePlayer.xcodeproj -scheme RemotePlayeriOS -desti
 
 ### Windows and Linux
 
-The web client in an Electron window. It remembers the address, starts with sound and leaves browser shortcuts to the game. F10 changes computer and F11 is full screen. You need Node.js.
+The web client in an Electron window. It gets H.264 over the network, remembers the address, starts with sound and leaves browser shortcuts to the game. F10 changes computer and F11 is full screen. You need Node.js.
 
 ```sh
 cd Client/Desktop
@@ -195,7 +196,7 @@ It is a development tool **for your local network**:
 
 ## Limitations
 
-- H.264 needs Unity on a Mac and is only for browsers on that Mac, and they all share one stream, at the lowest limits any of them chose.
+- H.264 needs Unity on a Mac and is only for browsers on that Mac and the Windows and Linux app. They all share one stream, at the lowest limits any of them chose.
 - Sensor axes arrive as CoreMotion reports them, not remapped to Unity's conventions.
 - The iOS app does not send a physical keyboard.
 
