@@ -89,14 +89,14 @@ open -na "Google Chrome" --args --app=http://<IP>:47801       # macOS
 
 | Visor | Imagen | Hasta |
 |---|---|---|
-| Navegador en el mismo Mac, en `localhost` | H.264 por hardware, resolución completa | 120 fps, unos 20 ms de retraso |
-| Todo lo demás: red, apps nativas, Unity en Windows o Linux | JPEG | 60 fps |
+| Navegador en el mismo Mac, en `localhost` | H.264 por hardware, resolución completa | Sin límite. Medido: 120 fps, unos 20 ms de retraso |
+| Todo lo demás: red, apps nativas, Unity en Windows o Linux | JPEG | Sin límite: lo que aguanten la red, la CPU y el visor |
 
 Medido en un M4 con un juego a 1320×2868. Los navegadores solo dejan descodificar vídeo por hardware a las páginas seguras: `localhost` lo es y una dirección de la red no. Si abres la IP de este mismo Mac, el servidor te lleva a `localhost`.
 
 **¿Va a tirones por Wi-Fi?** Baja primero la resolución, a 720p o 540p. El límite de datos es para conexiones flojas: con JPEG se paga en fps. Sin límite, el servidor ya baja solo la calidad JPEG cuando la red no da para más.
 
-**Unity puede estar tapado o minimizado.** Mientras alguien mira y Unity está en segundo plano, el paquete limita el juego a los fps que se envían y, en Mac, frena el repintado de las ventanas de Unity. Todo vuelve a la normalidad al poner Unity delante. Dar a Play o quitar la pausa tampoco pone ya Unity en primer plano ni lo des-minimiza, en Mac, Windows y Linux.
+**Unity puede estar tapado o minimizado.** Mientras alguien mira y Unity está en segundo plano, en Mac el paquete frena el repintado de las ventanas de Unity, que vuelve a la normalidad al poner Unity delante. Los fps del juego no se tocan nunca. Dar a Play o quitar la pausa tampoco pone ya Unity en primer plano ni lo des-minimiza, en Mac, Windows y Linux.
 
 ## Input
 
@@ -116,7 +116,6 @@ El paquete crea dispositivos virtuales del **Input System**: teclado, ratón, pa
 | Token | Vacío | Si lo pones, todos los visores deben escribirlo. |
 | JPEG quality | 70 | El máximo al que puede llegar por red. |
 | Max width | 1280 | Para los visores de la red. |
-| Max FPS | 120 | Por encima de 60 solo cuenta para navegadores en el mismo Mac. |
 
 ## Apps nativas (opcional)
 
@@ -192,7 +191,7 @@ Es una herramienta de desarrollo **para tu red local**:
 | Veo el juego, pero no responde | Instala el Input System y pon *Active Input Handling* en *Input System Package* o *Both*. |
 | Pide un token | Escribe el de *Tools › Remote Player* o bórralo ahí. |
 | Menos de 60 fps en el mismo Mac tras actualizar | Reinicia Unity: no puede cambiar la biblioteca de vídeo mientras está abierto. |
-| Menos fps de los esperados | Mira la carga de la GPU. Los monitores grandes y otros vídeos compiten con el juego. |
+| Menos fps de los esperados | El paquete no pone límite, pero el juego puede tenerlo: busca `Application.targetFrameRate` y `QualitySettings.vSyncCount`. Un juego sin límite propio también puede llenar la GPU y añadir retraso. Mira la carga de la GPU. Los monitores grandes y otros vídeos compiten con el juego. |
 
 ## Limitaciones
 

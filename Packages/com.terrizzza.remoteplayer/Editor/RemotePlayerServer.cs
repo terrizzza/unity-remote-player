@@ -59,10 +59,9 @@ namespace Terrizzza.RemotePlayer
         static TcpListener listener;
         static readonly System.Collections.Generic.List<Client> viewers = new System.Collections.Generic.List<Client>(); // editor thread only
         static readonly ConcurrentQueue<Msg> inbox = new ConcurrentQueue<Msg>();
-        static double lastCapture, nextFrame, nextJpeg;
+        static double lastCapture, nextFrame, nextBeat;
         static bool frameDue;
         static int lastFrameCount;
-        static int gameRate, heldRate; // Application.targetFrameRate as the game set it, and as we left it
         static int captureSeq, encoding;
         // Reused, by size: allocating ~10 MB per frame stalls the Editor for half a second when it is collected.
         static readonly ConcurrentDictionary<int, ConcurrentQueue<byte[]>> pixelPools = new ConcurrentDictionary<int, ConcurrentQueue<byte[]>>();
@@ -71,11 +70,9 @@ namespace Terrizzza.RemotePlayer
         static string lastState;
         static int lastW, lastH;
         static EditorWindow gameView;
-        internal static volatile int fpsCached = 60;
-        // JPEG viewers get at most 60: more would only fill the network.
-        const int JpegFps = 60;
-        // Video on a data limit looks better with fewer frames, too.
-        static int StreamFps => viewers.Exists(v => v.Video) && !viewers.Exists(v => v.Video && v.Kbps > 0) ? RemotePlayerSettings.Fps : Math.Min(RemotePlayerSettings.Fps, JpegFps);
+        static volatile int wakeEvery = 16; // ms
+        // Not a limit: the frame rate below which JPEG quality is lowered, and the pace of the picture while no game is running.
+        const int SmoothFps = 60;
         static int framesThisSecond;
         static double secondStart;
         public static int SentFps { get; private set; }
@@ -114,7 +111,6 @@ namespace Terrizzza.RemotePlayer
         public static void Restart()
         {
             Stop();
-            fpsCached = RemotePlayerSettings.Fps;
             if (!RemotePlayerSettings.Enabled) return;
             if (targetTexField == null) { Status = "Error: GameView internals not found in this Unity version"; Debug.LogError("[RemotePlayer] " + Status); return; }
             try
@@ -195,7 +191,7 @@ namespace Terrizzza.RemotePlayer
             while (listener == l)
             {
                 if (viewers.Count > 0) WakeEditor();
-                Thread.Sleep(1000 / Math.Max(10, fpsCached));
+                Thread.Sleep(wakeEvery);
             }
         }
 
@@ -329,9 +325,7 @@ namespace Terrizzza.RemotePlayer
             FitTick();
             AudioTick();
             HoldWindows(viewers.Count > 0 && !InternalEditorUtility.isApplicationActive);
-            MatchGameRate();
             if (viewers.Count == 0) return;
-            fpsCached = StreamFps;
             UpdateBusy();
             int sel = SelectedSize();
             if (sel != lastSizeSel) SendSizes(sel);
@@ -344,20 +338,21 @@ namespace Terrizzza.RemotePlayer
             if (gameView == null) gameView = FindGameView();
             if (gameView == null) return;
             double now = EditorApplication.timeSinceStartup;
-            // The Editor ticks faster than we stream. When the game runs at our rate or less, take each of its frames exactly
-            // once; otherwise keep a fixed beat, not "so long since the last one", so that motion stays even.
-            double period = 1.0 / StreamFps;
+            // Every frame of the game, exactly once and with no limit: only the viewers and the encoder set the pace.
+            // Without a running game the picture is refreshed on a beat, and also if the game stops giving frames.
+            bool playing = state == "playing";
             int target = Application.targetFrameRate;
-            bool everyFrame = state == "playing" && target > 0 && target <= StreamFps && now < nextFrame + 0.1;
-            if (everyFrame ? Time.frameCount != lastFrameCount : now >= nextFrame)
+            wakeEvery = !playing ? 1000 / SmoothFps : target > 0 ? Math.Max(1, 500 / target) : 1; // twice per frame, so none waits for the wake-up
+            if ((playing && Time.frameCount != lastFrameCount) || now >= nextFrame)
             {
-                nextFrame = nextFrame + period < now ? now + period : nextFrame + period;
+                nextFrame = playing ? now + 0.1 : Math.Max(now, nextFrame + 1.0 / SmoothFps);
                 lastFrameCount = Time.frameCount;
                 frameDue = true;
-                if (now >= nextJpeg - period / 2)
+                foreach (var v in viewers) v.FrameDue();
+                if (now >= nextBeat - 0.5 / SmoothFps)
                 {
-                    nextJpeg = Math.Max(now, nextJpeg + 1.0 / Math.Min(StreamFps, JpegFps));
-                    foreach (var v in viewers) v.FrameDue();
+                    nextBeat = Math.Max(now, nextBeat + 1.0 / SmoothFps);
+                    foreach (var v in viewers) v.Beat();
                 }
                 gameView.Repaint();
                 if (!EditorApplication.isPlaying) EditorApplication.QueuePlayerLoopUpdate();
@@ -366,7 +361,7 @@ namespace Terrizzza.RemotePlayer
             if (now - secondStart >= 1)
             {
                 SentFps = framesThisSecond;
-                foreach (var v in viewers) v.AdaptQuality(Math.Min(StreamFps, JpegFps));
+                foreach (var v in viewers) v.AdaptQuality();
                 framesThisSecond = 0;
                 secondStart = now;
             }
@@ -391,17 +386,6 @@ namespace Terrizzza.RemotePlayer
         {
             if (side > 0) maxWidth = Math.Min(maxWidth, (int)Math.Round(src.width * (double)side / Math.Min(src.width, src.height)));
             return Math.Max(2, Math.Min(src.width, maxWidth));
-        }
-
-        /// Rendering more frames than anyone sees keeps the GPU full, and then all of them come late. Only while Unity is
-        /// in the background: the game's own setting returns when it comes back or the last viewer leaves.
-        static void MatchGameRate()
-        {
-            if (!EditorApplication.isPlaying) { heldRate = 0; return; } // Unity resets it by itself
-            if (Application.targetFrameRate != heldRate) gameRate = Application.targetFrameRate; // set by the game just now
-            bool hold = viewers.Count > 0 && !InternalEditorUtility.isApplicationActive && (gameRate <= 0 || gameRate > StreamFps);
-            heldRate = hold ? StreamFps : gameRate;
-            if (Application.targetFrameRate != heldRate) Application.targetFrameRate = heldRate;
         }
 
         /// The Game view texture is stored top-down, except on OpenGL, and JPEG encoding wants it bottom-up.
@@ -546,7 +530,7 @@ namespace Terrizzza.RemotePlayer
             // Editor thread only. Picture limits this viewer asked for; 0 = none.
             public int Side, Kbps, Quality, Readbacks;
             int missed, calm, patience;
-            bool waiting, raised;
+            bool waiting, taken, raised;
             double freeAt;
             volatile int lastBytes;
             int lastFrame;
@@ -561,10 +545,13 @@ namespace Terrizzza.RemotePlayer
                 freeAt = 0;
             }
 
-            public void FrameDue()
+            public void FrameDue() => waiting = true;
+
+            /// SmoothFps times a second at most: a beat without a frame for this viewer counts as missed.
+            public void Beat()
             {
-                if (waiting) missed++;
-                waiting = true;
+                if (!taken) missed++;
+                taken = false;
             }
 
             public bool Ready(double now) => waiting && !Video && now >= freeAt && InFlight + Readbacks < (Local ? LocalWindow : RemoteWindow);
@@ -573,15 +560,16 @@ namespace Terrizzza.RemotePlayer
             public void FrameTaken(double now)
             {
                 waiting = false;
+                taken = true;
                 Readbacks++;
                 if (Kbps > 0) freeAt = Math.Max(freeAt, now) + lastBytes * 8.0 / (Kbps * 1000.0); // this one's size is not known yet; they hardly change
             }
 
             /// Once a second. Changing the quality makes flat areas visibly jump, so it moves in rare steps: down when over a
-            /// quarter of the frames were missed, up after some calm, which gets longer each time going up did not work.
-            public void AdaptQuality(int rate)
+            /// quarter of the beats were missed, up after some calm, which gets longer each time going up did not work.
+            public void AdaptQuality()
             {
-                bool slow = missed > rate / 4;
+                bool slow = missed > SmoothFps / 4;
                 missed = 0;
                 if (Video || (Local && Kbps == 0)) return;
                 calm = slow ? 0 : calm + 1;

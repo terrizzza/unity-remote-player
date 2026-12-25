@@ -97,10 +97,9 @@ namespace Terrizzza.RemotePlayer
             CopyScaled(src, videoTex, false); // the encoder reads the texture top-down, as it is stored
             bool key = videoKey;
             videoKey = false;
-            int fps = StreamFps;
-            int bitrate = (int)(w * (long)h * Math.Min(fps, 60) * 0.12);
+            int bitrate = (int)(w * (long)h * 7.2);
             if (kbps > 0) bitrate = (int)Math.Min(bitrate, kbps * 1000L);
-            RPV_Queue(videoPtr, videoEpoch + now * 1000, key ? 1 : 0, bitrate, fps);
+            RPV_Queue(videoPtr, videoEpoch + now * 1000, key ? 1 : 0, bitrate, 120); // 120: a hint for the encoder, not a limit
             GL.IssuePluginEvent(videoEvent, 0);
             framesThisSecond++;
         }

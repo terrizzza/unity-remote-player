@@ -49,20 +49,20 @@ Outside the package: `Client/` has the SwiftUI apps (`Shared/` is common to both
 | One per connection | Reads messages and queues them in `inbox` for the main thread. Only acknowledgements and pings are handled right there. |
 | Thread pool | Encodes JPEG and sends it. |
 | Video, sound | One sender each, for all viewers. |
-| Tick | Wakes the Editor at the streamed frame rate. |
+| Tick | Wakes the Editor, twice per frame of the game, or every millisecond if the game sets no `targetFrameRate`. |
 
 `EditorPrefs` and nearly every Unity API work only on the main thread, which is why values such as the token have a cached copy.
 
 ## A frame's journey
 
-1. `Tick` decides that a frame is due, on a fixed beat so that motion stays even. If the game runs slower than that, it takes each game frame exactly once.
+1. `Tick` takes each frame of the game exactly once, with no frame rate limit. Without a running game it refreshes the picture 60 times a second.
 2. Each viewer is ready or not by itself: its unacknowledged frames, and its data limit. A slow viewer never holds back the others.
 3. The Game view's texture is scaled on the GPU, halving it step by step when it shrinks a lot. A single big step makes edges shimmer.
 4. **JPEG:** read back asynchronously, encoded once per distinct quality and sent. Viewers with the same size share the capture.
 5. **H.264:** the texture is copied on the GPU into a pixel buffer that goes straight to the hardware encoder.
 6. The viewer acknowledges it, which makes room for the next.
 
-JPEG quality moves in steps of 10, at most once a second, because every change makes flat areas visibly jump. It drops when over a quarter of the frames were missed. It rises after 10 calm seconds, and that wait doubles each time rising did not work.
+JPEG quality moves in steps of 10, at most once a second, because every change makes flat areas visibly jump. It drops when the viewer gets clearly less than 60 fps, or than the game's own rate if lower. It rises after 10 calm seconds, and that wait doubles each time rising did not work.
 
 ## Unity quirks worth knowing
 

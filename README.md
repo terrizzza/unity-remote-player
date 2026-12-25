@@ -89,14 +89,14 @@ open -na "Google Chrome" --args --app=http://<IP>:47801       # macOS
 
 | Viewer | Picture | Up to |
 |---|---|---|
-| Browser on the same Mac, at `localhost` | Hardware H.264, full resolution | 120 fps, about 20 ms of delay |
-| Everything else: network, native apps, Unity on Windows or Linux | JPEG | 60 fps |
+| Browser on the same Mac, at `localhost` | Hardware H.264, full resolution | No limit. Measured: 120 fps, about 20 ms of delay |
+| Everything else: network, native apps, Unity on Windows or Linux | JPEG | No limit: whatever the network, the CPU and the viewer can take |
 
 Measured on an M4 with a 1320×2868 game. Browsers only let secure pages decode video in hardware, and `localhost` counts as one while a LAN address does not. If you open this same Mac's LAN address, the server sends you to `localhost`.
 
 **Choppy over Wi-Fi?** Lower the resolution first, to 720p or 540p. A data limit is for poor connections: JPEG pays for it in frames. Without a limit, the server already lowers the JPEG quality when the network cannot keep up.
 
-**Unity can stay covered or minimized.** While someone is watching and Unity is in the background, the package holds the game at the streamed frame rate and, on Mac, slows down the repainting of Unity's own windows. Both go back to normal when Unity comes to the front. Pressing Play or resuming no longer brings Unity to the front or restores it if minimized, on Mac, Windows or Linux.
+**Unity can stay covered or minimized.** While someone is watching and Unity is in the background, on Mac the package slows down the repainting of Unity's own windows, which goes back to normal when Unity comes to the front. The game's frame rate is never touched. Pressing Play or resuming no longer brings Unity to the front or restores it if minimized, on Mac, Windows or Linux.
 
 ## Input
 
@@ -116,7 +116,6 @@ The package creates virtual **Input System** devices: keyboard, mouse, touchscre
 | Token | Empty | If set, every viewer has to enter it. |
 | JPEG quality | 70 | The highest it may reach on the network. |
 | Max width | 1280 | For network viewers. |
-| Max FPS | 120 | Above 60 only matters for browsers on the same Mac. |
 
 ## Native apps (optional)
 
@@ -192,7 +191,7 @@ It is a development tool **for your local network**:
 | I see the game but input does nothing | Install the Input System and set *Active Input Handling* to *Input System Package* or *Both*. |
 | It asks for a token | Enter the one in *Tools › Remote Player*, or clear it there. |
 | Under 60 fps on the same Mac after updating | Restart Unity. It cannot replace the video library while it is open. |
-| Fewer fps than expected | Look at your GPU load. Large monitors and other videos playing compete with the game. |
+| Fewer fps than expected | The package sets no limit, but the game may: look for `Application.targetFrameRate` and `QualitySettings.vSyncCount`. A game with no limit of its own can also fill the GPU and add delay. Look at your GPU load. Large monitors and other videos playing compete with the game. |
 
 ## Limitations
 
