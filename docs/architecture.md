@@ -90,6 +90,7 @@ Each of these cost a bug. Check here before "simplifying" the code.
 - Entering Play reloads the domain: every static field, thread and socket starts over. State that must survive goes in `SessionState`.
 - A loaded native library cannot be replaced until Unity restarts. `StartVideo` calls the newest function first, so an outdated library falls back to JPEG.
 - Unfocused, the Editor sleeps and does not import assets. The package wakes it with an empty system event and refreshes by itself outside Play.
+- Entering Play and resuming focus the Game view, which raises Unity and restores a minimized window. In the background, `KeepInBackground` makes Unity skip that step and does the rest of it: the Game tab, the start view (without it `Screen` has a wrong size in `Awake`) and what Stop goes back to.
 - Mono's `ReuseAddress` also sets `SO_REUSEPORT` on macOS, which lets a second process take the same port. The option is set by hand.
 
 **Browser**

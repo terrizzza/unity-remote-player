@@ -95,7 +95,7 @@ Medido en un M4 con un juego a 1320×2868. Los navegadores solo dejan descodific
 
 **¿Va a tirones por Wi-Fi?** Baja primero la resolución, a 720p o 540p. El límite de datos es para conexiones flojas: con JPEG se paga en fps. Sin límite, el servidor ya baja solo la calidad JPEG cuando la red no da para más.
 
-**Unity puede estar tapado o minimizado.** Mientras alguien mira y Unity está en segundo plano, el paquete limita el juego a los fps que se envían y, en Mac, frena el repintado de las ventanas de Unity. Todo vuelve a la normalidad al poner Unity delante. En Mac, dar a Play tampoco pone ya Unity en primer plano.
+**Unity puede estar tapado o minimizado.** Mientras alguien mira y Unity está en segundo plano, el paquete limita el juego a los fps que se envían y, en Mac, frena el repintado de las ventanas de Unity. Todo vuelve a la normalidad al poner Unity delante. Dar a Play o quitar la pausa tampoco pone ya Unity en primer plano ni lo des-minimiza, en Mac, Windows y Linux.
 
 ## Input
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using UnityEditor;
 using UnityEditor.Compilation;
@@ -27,7 +28,13 @@ namespace Terrizzza.RemotePlayer
             CreateWakeEvent();
             // A slow reload leaves time to switch to another app, so it is held whether or not Unity is in front now.
             HoldActivation(EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isPlaying);
-            EditorApplication.playModeStateChanged += s => HoldActivation(s == PlayModeStateChange.ExitingEditMode);
+            EditorApplication.playModeStateChanged += s =>
+            {
+                HoldActivation(s == PlayModeStateChange.ExitingEditMode);
+                if (s == PlayModeStateChange.ExitingEditMode) KeepInBackground();
+                else if (s == PlayModeStateChange.EnteredPlayMode) GameViewCall("ClearStartView");
+            };
+            EditorApplication.pauseStateChanged += s => { if (s == PauseState.Unpaused) KeepInBackground(); }; // resuming focuses the Game view too
             CompilationPipeline.compilationStarted += _ =>
             {
                 compiled = 0;
@@ -161,6 +168,47 @@ namespace Terrizzza.RemotePlayer
         static void WakeMacEditor()
         {
             if (wakeEvent != IntPtr.Zero) MsgPost(macApp, postSel, wakeEvent, false);
+        }
+
+        const BindingFlags any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+        static EditorWindow ViewToPlay() =>
+            editorAsm.GetType("UnityEditor.PlayModeView")?.GetMethod("GetCorrectPlayModeViewToFocus", any)?.Invoke(null, null) as EditorWindow;
+
+        static void GameViewCall(string method)
+        {
+            var view = ViewToPlay();
+            var parent = view == null ? null : typeof(EditorWindow).GetField("m_Parent", any)?.GetValue(view);
+            if (parent != null) editorAsm.GetType("UnityEditor.GUIView")?.GetMethod(method, any)?.Invoke(parent, null);
+        }
+
+        /// Entering Play or resuming, Unity focuses the Game view, which raises its window and restores it if minimized, on every
+        /// platform. Unity skips that step when it believes it was already done, so with Unity in the background it is told so.
+        static void KeepInBackground()
+        {
+            try
+            {
+                var layout = editorAsm.GetType("UnityEditor.WindowLayout");
+                var stateType = editorAsm.GetType("UnityEditor.WindowFocusState");
+                var focusState = stateType.GetProperty("instance", any).GetValue(null);
+                bool background = !InternalEditorUtility.isApplicationActive
+                    || macApp != IntPtr.Zero && Msg0(macApp, sel_registerName("mainWindow")) == IntPtr.Zero; // a Mac app stays active when minimized
+                stateType.GetField("m_CurrentlyInPlayMode", any).SetValue(focusState, background);
+                if (!background) return;
+                // The rest of the skipped step: remember what to go back to on Stop, and show the Game tab.
+                bool maximized = layout.GetMethod("GetMaximizedWindow", any).Invoke(null, null) as EditorWindow != null;
+                stateType.GetField("m_WasMaximizedBeforePlay", any).SetValue(focusState, maximized);
+                var view = ViewToPlay();
+                if (view == null) return;
+                if (!maximized)
+                {
+                    layout.GetMethod("SaveCurrentFocusedWindowInSameDock", any).Invoke(null, new object[] { view });
+                    view.ShowTab();
+                }
+                if (!EditorApplication.isPlaying) GameViewCall("SetAsStartView"); // or Awake sees a wrong Screen size
+                GameViewCall("SetAsLastPlayModeView");
+            }
+            catch (Exception e) { Debug.LogWarning("[RemotePlayer] Could not keep Unity in the background: " + e.Message); }
         }
 
         [DllImport(ObjC)] static extern IntPtr class_getInstanceMethod(IntPtr cls, IntPtr sel);

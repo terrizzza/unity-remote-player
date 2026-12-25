@@ -95,7 +95,7 @@ Measured on an M4 with a 1320×2868 game. Browsers only let secure pages decode 
 
 **Choppy over Wi-Fi?** Lower the resolution first, to 720p or 540p. A data limit is for poor connections: JPEG pays for it in frames. Without a limit, the server already lowers the JPEG quality when the network cannot keep up.
 
-**Unity can stay covered or minimized.** While someone is watching and Unity is in the background, the package holds the game at the streamed frame rate and, on Mac, slows down the repainting of Unity's own windows. Both go back to normal when Unity comes to the front. On Mac, pressing Play no longer brings Unity to the front either.
+**Unity can stay covered or minimized.** While someone is watching and Unity is in the background, the package holds the game at the streamed frame rate and, on Mac, slows down the repainting of Unity's own windows. Both go back to normal when Unity comes to the front. Pressing Play or resuming no longer brings Unity to the front or restores it if minimized, on Mac, Windows or Linux.
 
 ## Input
 
