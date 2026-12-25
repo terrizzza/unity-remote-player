@@ -162,7 +162,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
 > [!NOTE]
-> The Windows, Linux and Android apps build, but have not been run on those systems yet. The Electron one has been tried on macOS.
+> The Windows app has been tested on Windows 11 over the network. The Linux and Android ones build, but have not been run on those systems yet.
 
 ## For scripts and AI agents
 

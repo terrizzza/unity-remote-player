@@ -162,7 +162,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
 > [!NOTE]
-> Las apps de Windows, Linux y Android compilan, pero aún no se han ejecutado en esos sistemas. La de Electron se ha probado en macOS.
+> La app de Windows se ha probado en Windows 11, por red. Las de Linux y Android compilan, pero aún no se han ejecutado en esos sistemas.
 
 ## Para scripts y agentes de IA
 
