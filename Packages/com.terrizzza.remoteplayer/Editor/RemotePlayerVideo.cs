@@ -69,7 +69,8 @@ namespace Terrizzza.RemotePlayer
                 message[1] = (byte)key;
                 BitConverter.GetBytes(time).CopyTo(message, 8);
                 Buffer.BlockCopy(buffer, 0, message, VideoHeader, size);
-                // shortcut: one sender for all viewers, like the sound; fine while only same-machine viewers get video.
+                // shortcut: one sender for all viewers, like the sound. A slow one (tried at 1 Mb/s) does not delay the rest while its
+                // pending frames fit in the system's send buffer, which macOS grows to 4 MB; a thread per viewer if that ever falls short.
                 foreach (var c in Client.All) if (c.Video) c.SendVideo(key != 0, message);
             }
         }
