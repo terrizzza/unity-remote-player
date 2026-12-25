@@ -79,6 +79,12 @@ Abre `http://localhost:47801` (o el lanzador de app) en el ordenador donde corre
 
 Mientras alguien mira y Unity está en segundo plano, el paquete (solo en Mac) frena el repintado de las ventanas de Unity, que gastaba media GPU, y en cualquier sistema limita el juego a los FPS que se envían. Todo vuelve a la normalidad al poner Unity delante o al cerrar el último visor.
 
+## Resolución y datos
+
+El botón del velocímetro (*Calidad de imagen*) baja la resolución (1080p a 360p, por el lado corto) y pone un tope de datos (40 a 2 Mb/s) **solo en ese navegador**, que lo recuerda. El Game view de Unity no cambia. La barra muestra los Mb/s que llegan; el sonido va aparte (unos 1,5 Mb/s).
+
+Con JPEG, un tope bajo se paga en fps: baja primero la resolución. El vídeo H.264 aguanta mucho mejor (540p a 60 fps con 2 Mb/s). Todos los navegadores que reciben vídeo comparten el mismo, con el tope más bajo que haya pedido cualquiera de ellos.
+
 ## Ajustes
 
 En *Tools › Remote Player*: activar/desactivar, puerto (por defecto **47800**; el web usa el siguiente, **47801**), token opcional, calidad JPEG, ancho máximo y FPS máximos (por encima de 60 solo cuentan para el vídeo del mismo Mac). Se guardan en EditorPrefs, no en el proyecto, así que no ensucian tu repo.
@@ -138,7 +144,7 @@ curl localhost:47801/control/refresh   # también: save, recompile, play, stop, 
 
 ## Cómo funciona
 
-TCP con mensajes `[u32 longitud][u8 tipo][datos]`: tipo 1 es JSON (comandos, input, estado), tipo 2 es un frame JPEG tipo 3 es sonido PCM de 16 bits, solo si el visor lo pide, y tipo 4 es vídeo H.264 (`[2][clave][0 ×6][f64 LE instante en ms][Annex B]`), solo si el visor manda `{"t":"video","d":true}`; se confirma con `{"t":"ack","b":4}`. El navegador usa lo mismo sobre WebSocket. El servidor lee el Game view con `AsyncGPUReadback`, codifica el JPEG en otro hilo y deja como mucho 3 frames sin confirmar (4 en el mismo ordenador), bajando la calidad si la red no da para más (como mucho una vez por segundo, para que la imagen no parpadee). Al entrar o salir de Play, Unity recarga el dominio y el cliente se reconecta solo.
+TCP con mensajes `[u32 longitud][u8 tipo][datos]`: tipo 1 es JSON (comandos, input, estado), tipo 2 es un frame JPEG, tipo 3 es sonido PCM de 16 bits, solo si el visor lo pide, y tipo 4 es vídeo H.264 (`[2][clave][0 ×6][f64 LE instante en ms][Annex B]`), solo si el visor manda `{"t":"video","d":true}`; se confirma con `{"t":"ack","b":4}`. `{"t":"quality","side":720,"kbps":10000}` limita la imagen de ese visor (0 = sin límite). El navegador usa lo mismo sobre WebSocket. El servidor lee el Game view con `AsyncGPUReadback`, codifica el JPEG en otro hilo y deja como mucho 3 frames sin confirmar (4 en el mismo ordenador), bajando la calidad si la red no da para más (como mucho una vez por segundo, para que la imagen no parpadee). Al entrar o salir de Play, Unity recarga el dominio y el cliente se reconecta solo.
 
 El vídeo lo comprime `Editor/RemotePlayerVideo.dylib`, cuyo código está en `Native~`. Para recompilarla: `Native~/build.sh "<ruta de Unity.app>"` y reiniciar el Editor.
 
@@ -183,11 +189,13 @@ Play and control the **Unity Editor** from another device on your network: brows
 
 **On the same Mac**, open `http://localhost:47801`: the browser gets hardware H.264, up to 120 fps with about 20 ms of delay (measured on an M4). The network, the native apps, Windows and Linux use JPEG, up to 60 fps. While someone watches and Unity is in the background, its own windows repaint less and the game is held at the streamed frame rate; both return when Unity comes to the front.
 
+**Resolution and data**: the gauge button lowers the resolution (1080p to 360p, short side) and caps the picture's data (40 to 2 Mb/s) for that browser only. With JPEG a low cap costs frames, so lower the resolution first; H.264 copes much better. Browsers that get video share one stream, at the lowest cap any of them asked for.
+
 **Native apps** (optional, `Client/`): build the `RemotePlayerMac` scheme (ad-hoc signed, see the commands above). For iOS pick your own team and bundle identifier in Xcode, or pass `DEVELOPMENT_TEAM=` and `PRODUCT_BUNDLE_IDENTIFIER=` to `xcodebuild`.
 
 **Security**: private IPs only, optional token, `/control/*` endpoints answer loopback only, Editor-only code (never in player builds).
 
-**Protocol**: `[u32 length][u8 type][payload]` over TCP (WebSocket for the browser); type 1 = JSON, type 2 = JPEG frame, type 3 = 16-bit PCM sound (off until the viewer asks; web client only for now), type 4 = H.264 video (`[2][key][0 ×6][f64 LE capture ms][Annex B]`, browsers on the same Mac that send `{"t":"video","d":true}`; acknowledged with `{"t":"ack","b":4}`). Test with `python3 tools/protocol_test.py <ip>`.
+**Protocol**: `[u32 length][u8 type][payload]` over TCP (WebSocket for the browser); type 1 = JSON, type 2 = JPEG frame, type 3 = 16-bit PCM sound (off until the viewer asks; web client only for now), type 4 = H.264 video (`[2][key][0 ×6][f64 LE capture ms][Annex B]`, browsers on the same Mac that send `{"t":"video","d":true}`; acknowledged with `{"t":"ack","b":4}`). `{"t":"quality","side":720,"kbps":10000}` limits that viewer's picture (0 = no limit). Test with `python3 tools/protocol_test.py <ip>`.
 
 ## Licencia / License
 

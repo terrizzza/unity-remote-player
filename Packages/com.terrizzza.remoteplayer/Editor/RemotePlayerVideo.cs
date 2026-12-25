@@ -79,20 +79,28 @@ namespace Terrizzza.RemotePlayer
             int behind = int.MaxValue;
             foreach (var v in viewers) if (v.Video) behind = Math.Min(behind, v.VideoInFlight);
             if (behind == int.MaxValue || behind + RPV_Encoding() >= VideoWindow) return;
-            if (videoTex == null || !videoTex.IsCreated() || videoTex.width != src.width || videoTex.height != src.height)
+            // shortcut: one stream for all, at the lowest limits any of them asked for; an encoder per viewer if that ever gets in the way.
+            int side = 0, kbps = 0;
+            foreach (var v in viewers)
+            {
+                if (v.Video && v.Side > 0) side = side == 0 ? v.Side : Math.Min(side, v.Side);
+                if (v.Video && v.Kbps > 0) kbps = kbps == 0 ? v.Kbps : Math.Min(kbps, v.Kbps);
+            }
+            int w = LimitedWidth(src, side, src.width), h = Math.Max(2, src.height * w / src.width);
+            if (videoTex == null || !videoTex.IsCreated() || videoTex.width != w || videoTex.height != h)
             {
                 if (videoTex != null) UnityEngine.Object.DestroyImmediate(videoTex);
-                videoTex = new RenderTexture(src.width, src.height, 0, RenderTextureFormat.BGRA32, RenderTextureReadWrite.sRGB) { hideFlags = HideFlags.HideAndDontSave };
+                videoTex = new RenderTexture(w, h, 0, RenderTextureFormat.BGRA32, RenderTextureReadWrite.sRGB) { hideFlags = HideFlags.HideAndDontSave };
                 videoTex.Create();
                 videoPtr = videoTex.GetNativeTexturePtr();
             }
-            var prevActive = RenderTexture.active;
-            Graphics.Blit(src, videoTex); // no flip: the encoder reads the texture top-down, as it is stored
-            RenderTexture.active = prevActive;
+            CopyScaled(src, videoTex, false); // the encoder reads the texture top-down, as it is stored
             bool key = videoKey;
             videoKey = false;
             int fps = StreamFps;
-            RPV_Queue(videoPtr, videoEpoch + now * 1000, key ? 1 : 0, (int)(src.width * (long)src.height * Math.Min(fps, 60) * 0.12), fps);
+            int bitrate = (int)(w * (long)h * Math.Min(fps, 60) * 0.12);
+            if (kbps > 0) bitrate = (int)Math.Min(bitrate, kbps * 1000L);
+            RPV_Queue(videoPtr, videoEpoch + now * 1000, key ? 1 : 0, bitrate, fps);
             GL.IssuePluginEvent(videoEvent, 0);
             framesThisSecond++;
         }

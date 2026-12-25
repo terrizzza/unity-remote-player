@@ -28,6 +28,8 @@
   .menu ul { position: absolute; top: 36px; right: 0; z-index: 10; min-width: 180px; max-height: 60vh; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: #26282c; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px #0008; }
   .menu li { padding: 6px 10px 6px 24px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
   .menu li:hover { background: var(--accent); color: #fff; }
+  .menu li.head { padding-left: 10px; color: var(--dim); font-size: 11px; cursor: default; }
+  .menu li.head:hover { background: none; color: var(--dim); }
   .menu li.sel::before { content: "✓"; position: absolute; margin-left: -16px; }
   #status { flex: 1; min-width: 0; text-align: center; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #main { flex: 1; display: flex; min-height: 0; }
@@ -73,7 +75,7 @@
 </div>
 <div id="split" title="Arrastra para redimensionar"></div>
 <div id="console">
-  <header><span>Consola</span><div id="dockslot"></div><input id="find" type="search" placeholder="Buscar" aria-label="Buscar en la consola"><button id="collapse" title="Agrupar mensajes repetidos">Agrupar</button><button id="f0" class="on">ℹ️ 0</button><button id="f1" class="on">⚠️ 0</button><button id="f2" class="on">⛔️ 0</button><button id="clear">Limpiar</button></header>
+  <header><span>Consola</span><div id="dockslot" class="grp" role="group" aria-label="Posición de la consola"></div><input id="find" type="search" placeholder="Buscar" aria-label="Buscar en la consola"><button id="collapse" title="Agrupar mensajes repetidos">Agrupar</button><button id="f0" class="on">ℹ️ 0</button><button id="f1" class="on">⚠️ 0</button><button id="f2" class="on">⛔️ 0</button><button id="clear">Limpiar</button></header>
   <div id="logs"></div>
 </div>
 </div>
@@ -83,22 +85,26 @@
 const $ = id => document.getElementById(id);
 const view = $("view"), screen2d = view.getContext("2d", { alpha: false, desynchronized: true });
 let ws = null, state = "disconnected", wasConnected = false, busy = null, busyDetail = "", busyProg = -1;
-let frames = 0, rtt = 0, fps = 0, imgW = 16, imgH = 9, frameSeq = 0, painted = 0;
+let frames = 0, bytes = 0, mbits = 0, rtt = 0, fps = 0, imgW = 16, imgH = 9, frameSeq = 0, painted = 0;
 let touchMode = localStorage.touchMode !== "0";
 let token = localStorage.token || "";
 const logs = [], shown = [true, true, true];
 let collapse = localStorage.collapse === "1", logsQueued = false, stick = false;
 let lastLog = ["", 0];
 let sizes = [], sizeSel = -1;
+// Picture limits for this browser: short side in pixels and Mb/s, 0 = no limit.
+let side = +localStorage.side || 0, mbps = +localStorage.mbps || 0;
+const sendQuality = () => send({ t: "quality", side, kbps: mbps * 1000 });
 
 function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 
 function connect() {
   ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
   ws.binaryType = "arraybuffer";
-  ws.onopen = () => { send({ t: "hello", token }); if (sound) send({ t: "audio", d: true }); startVideo(); };
+  ws.onopen = () => { send({ t: "hello", token }); if (side || mbps) sendQuality(); if (sound) send({ t: "audio", d: true }); startVideo(); };
   ws.onmessage = e => {
     if (typeof e.data === "string") return onJson(JSON.parse(e.data));
+    bytes += e.data.byteLength;
     const kind = new Uint8Array(e.data)[0];
     if (kind === 1) onAudio(e.data); else if (kind === 2) onVideo(e.data); else onFrame(new Blob([e.data], { type: "image/jpeg" }));
   };
@@ -224,7 +230,7 @@ function counts() {
 const titles = { compiling: "Compilando scripts…", importing: "Importando assets…", reloading: "Recargando Unity…", working: "Cargando…", errors: "⛔️ Errores de compilación" };
 function render() {
   const connected = state !== "disconnected";
-  $("status").textContent = connected ? `${state} · ${fps} fps · ${Math.round(rtt * 1000)} ms` : "conectando…";
+  $("status").textContent = connected ? `${state} · ${fps} fps · ${mbits < 10 ? mbits.toFixed(1) : Math.round(mbits)} Mb/s · ${Math.round(rtt * 1000)} ms` : "conectando…";
   updaters.forEach(u => u({ connected, state, touchMode }));
   const title = busy === "switching" ? (state === "editing" ? "Entrando en Play…" : "Saliendo de Play…") : titles[busy];
   $("busy").style.display = title ? "block" : "none";
@@ -235,7 +241,7 @@ function render() {
   }
 }
 
-setInterval(() => { fps = frames; frames = 0; send({ t: "ping", ts: Date.now() / 1000 }); render(); }, 1000);
+setInterval(() => { fps = frames; mbits = bytes * 8 / 1e6; frames = bytes = 0; send({ t: "ping", ts: Date.now() / 1000 }); render(); }, 1000);
 
 // ---- Toolbar modules ----------------------------------------------------------------------
 // The bar is built from modules: RP.tool("left" | "right", element, update?). update(ctx) runs on
@@ -248,6 +254,7 @@ const icons = {
   pause: svg('<rect class="f" x="6" y="5" width="4" height="14" rx="1"/><rect class="f" x="14" y="5" width="4" height="14" rx="1"/>'),
   step: svg('<path class="f" d="M5 5.5 15 12 5 18.5z"/><rect class="f" x="16" y="5" width="3" height="14" rx="1"/>'),
   size: svg('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10v-1h2M17 14v1h-2"/>'),
+  quality: svg('<path d="M4 18a8 8 0 1 1 16 0M12 18l4-6"/><circle class="f" cx="12" cy="18" r="1.5"/>'),
   touch: svg('<circle class="f" cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/>'),
   editor: svg('<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 0 0 5.3-5.3L15 12l-2.5-.5L12 9z"/>'),
   soundOn: svg('<path class="f" d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'),
@@ -260,7 +267,7 @@ function button(id, title, icon, onclick) {
   b.id = id; b.title = title; b.setAttribute("aria-label", title); b.innerHTML = icon; b.onclick = onclick;
   return b;
 }
-// items() -> [[value, label, selected?], ...], rebuilt each time the menu opens.
+// items() -> [[value, label, selected?], ...], rebuilt each time the menu opens. A null value makes a heading.
 function menu(id, title, icon, items, pick) {
   const wrap = document.createElement("div"), list = document.createElement("ul");
   wrap.className = "menu"; list.hidden = true;
@@ -272,7 +279,8 @@ function menu(id, title, icon, items, pick) {
     for (const [value, label, sel] of items()) {
       const li = document.createElement("li");
       li.textContent = label; li.className = sel ? "sel" : "";
-      li.onclick = () => { list.hidden = true; pick(value); };
+      if (value === null) { li.className = "head"; li.onclick = e => e.stopPropagation(); }
+      else li.onclick = () => { list.hidden = true; pick(value); };
       list.appendChild(li);
     }
     list.hidden = false;
@@ -302,6 +310,15 @@ const stepBtn = tool("left", button("step", "Avanzar un frame", icons.step, () =
 const sizeMenu = tool("right", menu("size", "Resolución del Game view", icons.size,
   () => sizes.map((name, i) => [i, name, i === sizeSel]), i => send({ t: "size", b: i })),
   ({ connected }) => sizeMenu.firstChild.disabled = !connected || !sizes.length);
+// Resolution and data for this browser only; the Game view itself does not change.
+const qualityBtn = tool("right", menu("quality", "Calidad de imagen en este navegador", icons.quality, () => [
+  [null, "Resolución"], ...[[0, "Máxima"], [1080, "1080p"], [720, "720p"], [540, "540p"], [360, "360p"]].map(([v, label]) => [{ side: v }, label, v === side]),
+  [null, "Límite de datos"], ...[[0, "Sin límite"], [40, "40 Mb/s"], [20, "20 Mb/s"], [10, "10 Mb/s"], [5, "5 Mb/s"], [2, "2 Mb/s"]].map(([v, label]) => [{ mbps: v }, label, v === mbps]),
+], v => {
+  ({ side = side, mbps = mbps } = v);
+  localStorage.side = side; localStorage.mbps = mbps;
+  sendQuality(); render();
+}), ({ connected }) => { qualityBtn.firstChild.disabled = !connected; qualityBtn.firstChild.classList.toggle("on", !!(side || mbps)); });
 const touchBtn = tool("right", button("touch", "Ratón = táctil: el clic llega como toque", icons.touch, () => {
   touchMode = !touchMode; localStorage.touchMode = touchMode ? "1" : "0"; render();
 }), ({ touchMode }) => { touchBtn.classList.toggle("on", touchMode); touchBtn.setAttribute("aria-pressed", touchMode); });
@@ -317,18 +334,17 @@ const consoleBtn = tool("right", button("cbtn", "Consola de Unity", icons.consol
 }));
 consoleBtn.insertAdjacentHTML("beforeend", '<span class="badge"></span>');
 // Console dock: bottom/top/left/right, resizable from the splitter; remembered per browser.
-icons.dock = svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/>');
-const docks = [["bottom", "Abajo"], ["top", "Arriba"], ["left", "Izquierda"], ["right", "Derecha"]];
+const docks = [["left", "a la izquierda", "M4 5h6v14H4z"], ["bottom", "abajo", "M4 13h16v6H4z"], ["top", "arriba", "M4 5h16v6H4z"], ["right", "a la derecha", "M14 5h6v14h-6z"]];
 let dock = docks.some(d => d[0] === localStorage.dock) ? localStorage.dock : "bottom";
 const vertical = () => dock === "bottom" || dock === "top";
 function applyDock() {
   $("main").classList.remove(...docks.map(d => d[0])); $("main").classList.add(dock);
   const size = +localStorage[vertical() ? "consoleH" : "consoleW"] || (vertical() ? 240 : 380);
+  docks.forEach(([v]) => { const on = v === dock; $("dock-" + v).classList.toggle("on", on); $("dock-" + v).setAttribute("aria-pressed", on); });
   $("console").style.height = vertical() ? size + "px" : ""; $("console").style.width = vertical() ? "" : size + "px";
 }
-const dockMenu = menu("dock", "Posición de la consola", icons.dock,
-  () => docks.map(([v, label]) => [v, label, v === dock]), v => { dock = localStorage.dock = v; applyDock(); });
-$("dockslot").appendChild(dockMenu);
+$("dockslot").append(...docks.map(([v, label, shape]) => button("dock-" + v, "Consola " + label,
+  svg(`<rect x="3" y="4" width="18" height="16" rx="2"/><path class="f" d="${shape}"/>`), () => { dock = localStorage.dock = v; applyDock(); })));
 $("split").addEventListener("pointerdown", e => { e.preventDefault(); $("split").setPointerCapture(e.pointerId); });
 $("split").addEventListener("pointermove", e => {
   if (!$("split").hasPointerCapture(e.pointerId)) return;

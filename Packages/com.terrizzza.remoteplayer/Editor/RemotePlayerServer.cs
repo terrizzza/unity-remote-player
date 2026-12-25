@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
@@ -21,7 +22,7 @@ namespace Terrizzza.RemotePlayer
         public double ts;
         public float x, y, lx, ly, rx, ry, lt, rt;
         public float[] v;
-        public int b;
+        public int b, side, kbps;
         public bool d;
     }
 
@@ -56,25 +57,24 @@ namespace Terrizzza.RemotePlayer
         static TcpListener listener;
         static readonly System.Collections.Generic.List<Client> viewers = new System.Collections.Generic.List<Client>(); // editor thread only
         static readonly ConcurrentQueue<Msg> inbox = new ConcurrentQueue<Msg>();
-        static double lastCapture, nextFrame;
+        static double lastCapture, nextFrame, nextJpeg;
         static bool frameDue;
         static int lastFrameCount;
         static int gameRate, heldRate; // Application.targetFrameRate as the game set it, and as we left it
-        static int localReadbacks, remoteReadbacks, captureSeq, encoding;
-        // Reused: allocating ~10 MB per frame stalls the Editor for half a second when it is collected.
-        static readonly ConcurrentQueue<byte[]> localPixels = new ConcurrentQueue<byte[]>(), remotePixels = new ConcurrentQueue<byte[]>();
+        static int captureSeq, encoding;
+        // Reused, by size: allocating ~10 MB per frame stalls the Editor for half a second when it is collected.
+        static readonly ConcurrentDictionary<int, ConcurrentQueue<byte[]>> pixelPools = new ConcurrentDictionary<int, ConcurrentQueue<byte[]>>();
         // Same-machine viewers have no bandwidth limit: full resolution, near-lossless JPEG.
         const int LocalQuality = 92;
-        static int quality;
         static string lastState;
         static int lastW, lastH;
         static EditorWindow gameView;
         internal static volatile int fpsCached = 60;
         // JPEG viewers get at most 60: more would only fill the network.
         const int JpegFps = 60;
-        static int framesTaken;
-        static int StreamFps => viewers.Exists(v => v.Video) ? RemotePlayerSettings.Fps : Math.Min(RemotePlayerSettings.Fps, JpegFps);
-        static int framesThisSecond, busyFrames, calmSeconds;
+        // Video on a data limit looks better with fewer frames, too.
+        static int StreamFps => viewers.Exists(v => v.Video) && !viewers.Exists(v => v.Video && v.Kbps > 0) ? RemotePlayerSettings.Fps : Math.Min(RemotePlayerSettings.Fps, JpegFps);
+        static int framesThisSecond;
         static double secondStart;
         public static int SentFps { get; private set; }
 
@@ -112,7 +112,6 @@ namespace Terrizzza.RemotePlayer
         public static void Restart()
         {
             Stop();
-            quality = RemotePlayerSettings.Quality;
             fpsCached = RemotePlayerSettings.Fps;
             if (!RemotePlayerSettings.Enabled) return;
             if (targetTexField == null) { Status = "Error: GameView internals not found in this Unity version"; Debug.LogError("[RemotePlayer] " + Status); return; }
@@ -338,6 +337,11 @@ namespace Terrizzza.RemotePlayer
                 nextFrame = nextFrame + period < now ? now + period : nextFrame + period;
                 lastFrameCount = Time.frameCount;
                 frameDue = true;
+                if (now >= nextJpeg - period / 2)
+                {
+                    nextJpeg = Math.Max(now, nextJpeg + 1.0 / Math.Min(StreamFps, JpegFps));
+                    foreach (var v in viewers) v.FrameDue();
+                }
                 gameView.Repaint();
                 if (!EditorApplication.isPlaying) EditorApplication.QueuePlayerLoopUpdate();
             }
@@ -345,22 +349,15 @@ namespace Terrizzza.RemotePlayer
             if (now - secondStart >= 1)
             {
                 SentFps = framesThisSecond;
-                // Changing the quality makes flat areas visibly jump, so it moves in rare steps: down when a third of the
-                // last second's frames found every remote viewer busy, up after ten seconds without trouble.
-                if (busyFrames > Math.Min(RemotePlayerSettings.Fps, JpegFps) / 3) { quality = Math.Max(40, quality - 10); calmSeconds = 0; }
-                else if (++calmSeconds >= 10) { quality += 10; calmSeconds = 0; }
-                quality = Math.Min(quality, RemotePlayerSettings.Quality);
-                framesThisSecond = busyFrames = 0;
+                foreach (var v in viewers) v.AdaptQuality(Math.Min(StreamFps, JpegFps));
+                framesThisSecond = 0;
                 secondStart = now;
             }
             // A readback whose source texture is destroyed mid-flight (e.g. entering Play mode) may never call back.
-            if (now - lastCapture > 1) localReadbacks = remoteReadbacks = 0;
+            if (now - lastCapture > 1) foreach (var v in viewers) v.Readbacks = 0;
             if (!frameDue) return;
             // Each viewer gets frames at its own pace.
-            var ready = viewers.FindAll(v => !v.Video && v.InFlight + (v.Local ? localReadbacks : remoteReadbacks) < (v.Local ? LocalWindow : RemoteWindow));
-            var local = ready.FindAll(v => v.Local).ToArray();
-            var remote = ready.FindAll(v => !v.Local).ToArray();
-            if (remote.Length == 0 && viewers.Exists(v => !v.Local && !v.Video)) busyFrames++;
+            var ready = viewers.FindAll(v => v.Ready(now));
             if (ready.Count == 0 && !viewers.Exists(v => v.Video)) return;
 
             var src = targetTexField.GetValue(gameView) as RenderTexture;
@@ -369,9 +366,14 @@ namespace Terrizzza.RemotePlayer
             frameDue = false;
             if (src.width != lastW || src.height != lastH) { lastW = src.width; lastH = src.height; SendState(state); }
             VideoTick(src, now);
-            if (framesTaken++ % Math.Max(1, (int)Math.Round(StreamFps / (double)JpegFps)) != 0) return;
-            if (local.Length > 0) Capture(src, local, src.width, LocalQuality);
-            if (remote.Length > 0) Capture(src, remote, RemotePlayerSettings.MaxWidth, quality);
+            foreach (var same in ready.GroupBy(v => LimitedWidth(src, v.Side, v.Local ? src.width : RemotePlayerSettings.MaxWidth))) Capture(src, same.ToArray(), same.Key, now);
+        }
+
+        /// side: what the viewer asked for, as in "720p" (the short side of the picture); 0 = no limit.
+        static int LimitedWidth(RenderTexture src, int side, int maxWidth)
+        {
+            if (side > 0) maxWidth = Math.Min(maxWidth, (int)Math.Round(src.width * (double)side / Math.Min(src.width, src.height)));
+            return Math.Max(2, Math.Min(src.width, maxWidth));
         }
 
         /// Rendering more frames than anyone sees keeps the GPU full, and then all of them come late. Only while Unity is
@@ -385,32 +387,45 @@ namespace Terrizzza.RemotePlayer
             if (Application.targetFrameRate != heldRate) Application.targetFrameRate = heldRate;
         }
 
-        /// The Game view texture is stored top-down.
-        static void CopyUpright(RenderTexture src, RenderTexture target)
+        /// The Game view texture is stored top-down. Halves it as often as it can first: one big step skips pixels, and then
+        /// edges flicker as they move.
+        static void CopyScaled(RenderTexture src, RenderTexture target, bool upright)
         {
             var prevActive = RenderTexture.active;
-            Graphics.Blit(src, target, new Vector2(1, -1), new Vector2(0, 1));
+            var prevFilter = src.filterMode;
+            src.filterMode = FilterMode.Bilinear;
+            var from = src;
+            while (from.width >= target.width * 2)
+            {
+                var half = RenderTexture.GetTemporary(from.width / 2, Math.Max(1, from.height / 2), 0, target.format, RenderTextureReadWrite.sRGB);
+                half.filterMode = FilterMode.Bilinear;
+                Graphics.Blit(from, half);
+                if (from != src) RenderTexture.ReleaseTemporary(from);
+                from = half;
+            }
+            if (upright) Graphics.Blit(from, target, new Vector2(1, -1), new Vector2(0, 1));
+            else Graphics.Blit(from, target);
             RenderTexture.active = prevActive; // Blit leaves the target active; releasing it then logs a warning
+            if (from != src) RenderTexture.ReleaseTemporary(from);
+            src.filterMode = prevFilter;
         }
 
-        static void Capture(RenderTexture src, Client[] targets, int maxWidth, int q)
+        static void Capture(RenderTexture src, Client[] targets, int w, double now)
         {
-            int w = Math.Min(src.width, maxWidth);
             int h = Math.Max(1, src.height * w / src.width);
             var tmp = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            CopyUpright(src, tmp);
-            bool local = targets[0].Local;
+            CopyScaled(src, tmp, true);
             int seq = ++captureSeq;
-            if (local) localReadbacks++; else remoteReadbacks++;
+            foreach (var t in targets) t.FrameTaken(now);
+            var byQuality = targets.GroupBy(t => t.Quality).ToArray();
             AsyncGPUReadback.Request(tmp, 0, TextureFormat.RGBA32, req =>
             {
-                if (local) localReadbacks = Math.Max(0, localReadbacks - 1); else remoteReadbacks = Math.Max(0, remoteReadbacks - 1);
+                foreach (var t in targets) t.Readbacks = Math.Max(0, t.Readbacks - 1);
                 if (req.hasError) return;
                 var data = req.GetData<byte>();
-                var pool = local ? localPixels : remotePixels;
-                byte[] pixels;
-                while (pool.TryDequeue(out pixels) && pixels.Length != data.Length) { } // left over from another Game view size
-                pixels ??= new byte[data.Length];
+                if (pixelPools.Count > 8) pixelPools.Clear(); // left over from other sizes
+                var pool = pixelPools.GetOrAdd(data.Length, _ => new ConcurrentQueue<byte[]>());
+                if (!pool.TryDequeue(out var pixels)) pixels = new byte[data.Length];
                 data.CopyTo(pixels);
                 Interlocked.Increment(ref encoding);
                 framesThisSecond++;
@@ -418,13 +433,19 @@ namespace Terrizzza.RemotePlayer
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
                     // Keeps encoding off the editor thread. Not EncodeNativeArrayToJPG: since Unity 6 that one is main thread only.
-                    byte[] jpg;
-                    try { jpg = ImageConversion.EncodeArrayToJPG(pixels, GraphicsFormat.R8G8B8A8_SRGB, (uint)w, (uint)h, 0, q); }
+                    try
+                    {
+                        foreach (var same in byQuality)
+                        {
+                            byte[] jpg = ImageConversion.EncodeArrayToJPG(pixels, GraphicsFormat.R8G8B8A8_SRGB, (uint)w, (uint)h, 0, same.Key);
+                            foreach (var t in same) t.SendFrame(seq, jpg);
+                        }
+                    }
                     finally { pool.Enqueue(pixels); Interlocked.Decrement(ref encoding); }
-                    foreach (var t in targets) t.SendFrame(seq, jpg);
                 });
             });
             RenderTexture.ReleaseTemporary(tmp);
+            if (EditorApplication.isPaused) AsyncGPUReadback.WaitAllRequests(); // otherwise they only complete as the game advances
         }
 
         static void SendState(string state)
@@ -446,6 +467,7 @@ namespace Terrizzza.RemotePlayer
                 // Any number of viewers; all of them see the game and can control it.
                 var c = Client.ById((int)m.ts);
                 if (c == null) return;
+                c.Limit(0, 0);
                 viewers.Add(c);
                 lastState = null;
                 lastBusy = "";
@@ -467,6 +489,9 @@ namespace Terrizzza.RemotePlayer
                     break;
                 case "video":
                     Client.ById((int)m.ts)?.StartVideo(m.d);
+                    break;
+                case "quality":
+                    Client.ById((int)m.ts)?.Limit(m.side, m.kbps);
                     break;
                 case "size":
                     SelectSize(m.b);
@@ -498,7 +523,62 @@ namespace Terrizzza.RemotePlayer
             public static System.Collections.Generic.ICollection<Client> All => all.Values;
             public static Client ById(int id) => all.TryGetValue(id, out var c) && !c.Closed ? c : null;
 
+            // Editor thread only. Picture limits this viewer asked for; 0 = none.
+            public int Side, Kbps, Quality, Readbacks;
+            int missed, calm, patience;
+            bool waiting, raised;
+            double freeAt;
+            volatile int lastBytes;
             int lastFrame;
+
+            public void Limit(int side, int kbps)
+            {
+                Side = side <= 0 ? 0 : Math.Max(120, side);
+                Kbps = kbps <= 0 ? 0 : Math.Max(500, kbps);
+                Quality = Local && Kbps == 0 ? LocalQuality : RemotePlayerSettings.Quality;
+                missed = calm = 0;
+                patience = 10;
+                freeAt = 0;
+            }
+
+            public void FrameDue()
+            {
+                if (waiting) missed++;
+                waiting = true;
+            }
+
+            public bool Ready(double now) => waiting && !Video && now >= freeAt && InFlight + Readbacks < (Local ? LocalWindow : RemoteWindow);
+
+            /// Under a data limit the next frame waits for as long as this one takes at that speed, so that they come evenly.
+            public void FrameTaken(double now)
+            {
+                waiting = false;
+                Readbacks++;
+                if (Kbps > 0) freeAt = Math.Max(freeAt, now) + lastBytes * 8.0 / (Kbps * 1000.0); // this one's size is not known yet; they hardly change
+            }
+
+            /// Once a second. Changing the quality makes flat areas visibly jump, so it moves in rare steps: down when over a
+            /// quarter of the frames were missed, up after some calm, which gets longer each time going up did not work.
+            public void AdaptQuality(int rate)
+            {
+                bool slow = missed > rate / 4;
+                missed = 0;
+                if (Video || (Local && Kbps == 0)) return;
+                calm = slow ? 0 : calm + 1;
+                if (slow && Quality > 40)
+                {
+                    if (raised) patience = Math.Min(patience * 2, 160);
+                    raised = false;
+                    Quality = Math.Max(40, Quality - 10);
+                }
+                else if (calm >= patience && Quality < RemotePlayerSettings.Quality)
+                {
+                    raised = true;
+                    calm = 0;
+                    Quality += 10;
+                }
+                Quality = Math.Min(Quality, RemotePlayerSettings.Quality);
+            }
 
             /// Frames are encoded in parallel; one that finishes after a newer one is dropped.
             public void SendFrame(int seq, byte[] jpg)
@@ -507,6 +587,7 @@ namespace Terrizzza.RemotePlayer
                 {
                     if (seq < lastFrame) { Interlocked.Decrement(ref InFlight); return; } // never sent, so never acknowledged
                     lastFrame = seq;
+                    lastBytes = jpg.Length;
                     Send(2, jpg);
                 }
             }
