@@ -31,7 +31,7 @@ namespace Terrizzza.RemotePlayer
             EditorApplication.playModeStateChanged += s =>
             {
                 HoldActivation(s == PlayModeStateChange.ExitingEditMode);
-                if (s == PlayModeStateChange.ExitingEditMode) KeepInBackground();
+                if (s == PlayModeStateChange.ExitingEditMode) { KeepInBackground(); ClearLogsOnPlay(); }
                 else if (s == PlayModeStateChange.EnteredPlayMode) GameViewCall("ClearStartView");
             };
             EditorApplication.pauseStateChanged += s => { if (s == PauseState.Unpaused) KeepInBackground(); }; // resuming focuses the Game view too

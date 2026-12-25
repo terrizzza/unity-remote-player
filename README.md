@@ -63,7 +63,7 @@ The package is C# and the web client is a single page, with nothing to install o
 | Mouse = touch | On by default: clicks reach the game as touches. Turn it off to send a mouse. |
 | Sound | Off by default, and off again on each visit because browsers require a click. |
 | Editor actions | Refresh assets, save all, recompile, restart Unity. |
-| Console | Unity's console: search, filters, grouping. Dock it left, right, top or bottom, and drag to resize. |
+| Console | Unity's console: search, filters, grouping. Follows its *Clear on Play* setting. Dock it left, right, top or bottom, and drag to resize. |
 
 Several people can watch at once. All of them can control the game.
 

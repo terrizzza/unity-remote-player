@@ -189,6 +189,7 @@ function onJson(m) {
     case "pong": rtt = Date.now() / 1000 - m.ts; break;
     case "error": $("login").style.display = "flex"; $("lerr").textContent = m.m; break;
     case "sizes": sizes = m.list; sizeSel = m.sel; break;
+    case "clear": $("clear").onclick(); break;
     case "log": {
       if (m.dom === lastLog[0] && m.n <= lastLog[1]) break; // history replayed after a reconnect
       lastLog = [m.dom, m.n];

@@ -63,7 +63,7 @@ El paquete es C# y el cliente web es una sola página: no hay que instalar nada 
 | Ratón = táctil | Activado por defecto: el clic llega al juego como toque. Desactívalo para enviar un ratón. |
 | Sonido | Apagado por defecto, y en cada visita, porque los navegadores exigen un clic. |
 | Acciones del Editor | Refrescar assets, guardar todo, recompilar, reiniciar Unity. |
-| Consola | La de Unity: búsqueda, filtros y agrupado. Ponla a la izquierda, derecha, arriba o abajo, y arrastra para cambiar su tamaño. |
+| Consola | La de Unity: búsqueda, filtros y agrupado. Respeta su ajuste *Clear on Play*. Ponla a la izquierda, derecha, arriba o abajo, y arrastra para cambiar su tamaño. |
 
 Pueden mirar varias personas a la vez. Todas pueden controlar el juego.
 

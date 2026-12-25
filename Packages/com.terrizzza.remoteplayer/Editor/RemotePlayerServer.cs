@@ -275,6 +275,18 @@ namespace Terrizzza.RemotePlayer
             pendingLogs.Enqueue(new LogMsg { m = Truncate(message), st = Truncate(stack), l = level, dom = domainId, n = Interlocked.Increment(ref logSeq) });
         }
 
+        static readonly PropertyInfo consoleFlags = editorAsm.GetType("UnityEditor.LogEntries")
+            ?.GetProperty("consoleFlags", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+
+        /// Entering Play: empties the mirror too when Unity's own console has "Clear on Play" on.
+        static void ClearLogsOnPlay()
+        {
+            if (!(consoleFlags?.GetValue(null) is int flags) || (flags & 2) == 0) return; // ConsoleWindow.ConsoleFlags.ClearOnPlay
+            while (pendingLogs.TryDequeue(out _)) { }
+            logs.Clear();
+            SendAll("{\"t\":\"clear\"}");
+        }
+
         static string Truncate(string s) => s != null && s.Length > 4000 ? s.Substring(0, 4000) + "…" : s;
 
         static void SendBusy(string state, string detail, float progress)

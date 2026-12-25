@@ -76,6 +76,7 @@ Only delivered while the game is playing.
 | `{"t":"busy","s":"compiling","d":"Assembly (3/40)","p":0.07}` | `s` is `compiling`, `importing`, `switching`, `reloading`, `working`, `errors`, or empty when idle. `p` is progress, -1 if unknown. |
 | `{"t":"sizes","list":["Free Aspect"],"sel":0}` | The Game view's resolution list. |
 | `{"t":"log","l":0,"m":"text","st":"stack","dom":"a1b2c3d4","n":12}` | `l`: 0 log, 1 warning, 2 error. History is replayed on every connection: skip entries whose `n` you already have for the same `dom`. |
+| `{"t":"clear"}` | Empty the console: entering Play with Unity's *Clear on Play* on. |
 | `{"t":"pong","ts":123.4}` | |
 | `{"t":"error","m":"bad token"}` | |
 

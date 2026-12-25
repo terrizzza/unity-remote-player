@@ -157,6 +157,7 @@ final class RemoteSession: ObservableObject {
                     self.busy = s.isEmpty ? nil : s
                     self.busyDetail = msg["d"] as? String
                     self.busyProgress = p >= 0 ? p : nil
+                case "clear": self.logs.removeAll()
                 case "log":
                     let key = (msg["dom"] as? String ?? "", msg["n"] as? Int ?? 0)
                     if key.0 == self.lastLog.0 && key.1 <= self.lastLog.1 { break } // history replayed on reconnect
