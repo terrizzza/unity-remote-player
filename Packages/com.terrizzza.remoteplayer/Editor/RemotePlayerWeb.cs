@@ -65,9 +65,15 @@ namespace Terrizzza.RemotePlayer
                 var lines = request.Split(new[] { "\r\n" }, StringSplitOptions.None);
                 var parts = lines[0].Split(' ');
                 string path = parts.Length > 1 ? parts[1] : "/";
-                string wsKey = null;
-                foreach (var line in lines)
-                    if (line.StartsWith("Sec-WebSocket-Key:", StringComparison.OrdinalIgnoreCase)) wsKey = line.Substring(18).Trim();
+                string wsKey = Header(lines, "Sec-WebSocket-Key"), origin = Header(lines, "Origin");
+                // Any web page open in a browser of this network could reach us through it; only our own page may.
+                bool foreign = Header(lines, "Sec-Fetch-Site") == "cross-site" || (origin != null && !origin.EndsWith("//" + Header(lines, "Host"), StringComparison.OrdinalIgnoreCase));
+                if (foreign && (path == "/ws" || path.StartsWith("/control/")))
+                {
+                    Reply(stream, "403 Forbidden", "text/plain", Encoding.UTF8.GetBytes("Not from another site"));
+                    tcp.Close();
+                    return;
+                }
 
                 if (path == "/ws" && wsKey != null)
                 {
@@ -108,6 +114,13 @@ namespace Terrizzza.RemotePlayer
             }
             catch { }
             try { tcp.Close(); } catch { }
+        }
+
+        static string Header(string[] lines, string name)
+        {
+            foreach (var line in lines)
+                if (line.StartsWith(name + ":", StringComparison.OrdinalIgnoreCase)) return line.Substring(name.Length + 1).Trim();
+            return null;
         }
 
         static void Reply(NetworkStream stream, string status, string type, byte[] body)
