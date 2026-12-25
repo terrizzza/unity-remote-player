@@ -62,7 +62,7 @@ Only delivered while the game is playing.
 | `{"t":"touch","b":0,"s":"began","x":0.5,"y":0.5}` | `b` finger, `s` one of `began`, `moved`, `ended`, `canceled`. |
 | `{"t":"mouse","x":0.5,"y":0.5}` | Pointer position. |
 | `{"t":"btn","b":0,"d":true}` | Mouse button: 0 left, 1 right, 2 middle, 3 forward, 4 back. `d` is down. |
-| `{"t":"scroll","x":0,"y":-120}` | Wheel. |
+| `{"t":"scroll","x":0,"y":-1}` | Wheel, in notches: positive is up and right. Happens at the last `mouse` position. |
 | `{"t":"key","k":"Space","d":true}` | `k` is a name of `UnityEngine.InputSystem.Key`. |
 | `{"t":"text","s":"ñ"}` | Typed text, for input fields. |
 | `{"t":"pad","b":64,"lx":0,"ly":0,"rx":0,"ry":0,"lt":0,"rt":0}` | Whole gamepad state. `b` is a mask in the bit order of `GamepadButton`: up, down, left, right, north, east, south, west, left stick, right stick, left shoulder, right shoulder, start, select. |

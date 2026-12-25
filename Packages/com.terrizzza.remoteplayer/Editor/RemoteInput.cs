@@ -16,6 +16,7 @@ namespace Terrizzza.RemotePlayer
         static KeyboardState keys;
         static MouseState mouse;
         static Vector2 lastMouse;
+        static Vector2 scrolled;
 
         static T Device<T>(string name) where T : InputDevice
         {
@@ -90,6 +91,13 @@ namespace Terrizzza.RemotePlayer
                 pending.Dequeue();
                 if (m == null) Release(); else Apply(m, w, h);
             }
+            // Games read one scroll value per frame, so a trackpad's many small steps go in together, after the pointer has moved.
+            if (scrolled != Vector2.zero)
+            {
+                mouse.scroll = scrolled;
+                ChangeMouse();
+                mouse.scroll = scrolled = Vector2.zero;
+            }
             held?.MakeCurrent();
         }
 
@@ -117,9 +125,7 @@ namespace Terrizzza.RemotePlayer
                     ChangeMouse();
                     break;
                 case "scroll":
-                    mouse.scroll = new Vector2(m.x, m.y);
-                    ChangeMouse();
-                    mouse.scroll = Vector2.zero;
+                    scrolled += new Vector2(m.x, m.y);
                     break;
                 case "touch":
                     var phase = m.s == "began" ? TouchPhase.Began : m.s == "ended" ? TouchPhase.Ended : m.s == "canceled" ? TouchPhase.Canceled : TouchPhase.Moved;

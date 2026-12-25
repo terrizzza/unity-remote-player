@@ -83,12 +83,13 @@ send(s, {"t": "quality"}); pump(s, 1)
 for msg in [
     {"t": "key", "k": "Space", "d": True}, {"t": "key", "k": "Space", "d": False},
     {"t": "mouse", "x": 0.25, "y": 0.25}, {"t": "btn", "b": 0, "d": True}, {"t": "btn", "b": 0, "d": False},
+    {"t": "scroll", "x": 0, "y": -1},
     {"t": "touch", "b": 0, "s": "began", "x": 0.75, "y": 0.75}, {"t": "touch", "b": 0, "s": "ended", "x": 0.75, "y": 0.75},
     {"t": "pad", "b": 1 << 6}, {"t": "pad", "b": 0},
     {"t": "motion", "v": [0, -1, 0, 0.5, 0, 0, 0, 0, 0, 1]},
 ]:
     send(s, msg); pump(s, 0.3)
-print("sent key, mouse, touch, gamepad, motion")
+print("sent key, mouse, scroll, touch, gamepad, motion")
 
 send(s, {"t": "cmd", "c": "pause"}); _, st, _ = pump(s, 3, "paused"); print("OK", st)
 send(s, {"t": "cmd", "c": "pause"}); _, st, _ = pump(s, 3, "playing"); print("OK", st)

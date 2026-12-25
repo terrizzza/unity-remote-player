@@ -78,8 +78,9 @@ final class InputView: NSView {
     override func otherMouseUp(with e: NSEvent) { button(e, 2, false) }
 
     override func scrollWheel(with e: NSEvent) {
-        // Input System scroll is ~120 per wheel notch on desktop.
-        let k: CGFloat = e.hasPreciseScrollingDeltas ? 10 : 120
+        mouse(e) // in touch mode the game does not know where the cursor is
+        // The Input System counts 1 per wheel notch; 12 trackpad points count as a notch.
+        let k: CGFloat = e.hasPreciseScrollingDeltas ? 1.0 / 12 : 1
         session?.send(["t": "scroll", "x": e.scrollingDeltaX * k, "y": e.scrollingDeltaY * k])
     }
 
