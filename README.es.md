@@ -7,7 +7,8 @@
 <h1 align="center">Remote Player for Unity</h1>
 
 <p align="center">
-  Juega y controla el <b>Editor de Unity</b> desde cualquier navegador, Mac, iPhone o iPad de tu red.<br>
+  Juega y controla el <b>Editor de Unity</b> desde cualquier navegador, Mac, iPhone o iPad de tu red,<br>
+  o incrústalo en tu IDE de agentes (ADE).<br>
   <a href="README.md">English</a> · <b>Español</b>
 </p>
 
@@ -57,6 +58,16 @@ La dirección exacta sale en *Tools › Remote Player*. El servidor arranca solo
 
 Pueden mirar varias personas a la vez. Todas pueden controlar el juego.
 
+### Incrústalo en tu IDE de agentes
+
+El player es una página web normal, así que cabe donde quepa una web: el panel de navegador de un ADE (IDE de agentes) como Orca o Cursor, un panel de control o un `<iframe>`. Abre ahí `http://localhost:47801` y juega al lado de tu agente, que puede compilar y dar a Play [por HTTP](#para-scripts-y-agentes-de-ia).
+
+```html
+<iframe src="http://localhost:47801" allow="autoplay; fullscreen; gamepad"></iframe>
+```
+
+### En ventana propia
+
 Para tenerlo en ventana propia, sin barras del navegador:
 
 ```sh
@@ -75,7 +86,7 @@ Medido en un M4 con un juego a 1320×2868. Los navegadores solo dejan descodific
 
 **¿Va a tirones por Wi-Fi?** Baja primero la resolución, a 720p o 540p. El límite de datos es para conexiones flojas: con JPEG se paga en fps. Sin límite, el servidor ya baja solo la calidad JPEG cuando la red no da para más.
 
-**Unity puede estar tapado o minimizado.** Mientras alguien mira y Unity está en segundo plano, el paquete limita el juego a los fps que se envían y, en Mac, frena el repintado de las ventanas de Unity. Todo vuelve a la normalidad al poner Unity delante.
+**Unity puede estar tapado o minimizado.** Mientras alguien mira y Unity está en segundo plano, el paquete limita el juego a los fps que se envían y, en Mac, frena el repintado de las ventanas de Unity. Todo vuelve a la normalidad al poner Unity delante. En Mac, dar a Play tampoco pone ya Unity en primer plano.
 
 ## Input
 

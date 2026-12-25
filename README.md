@@ -7,7 +7,8 @@
 <h1 align="center">Remote Player for Unity</h1>
 
 <p align="center">
-  Play and control the <b>Unity Editor</b> from any browser, Mac, iPhone or iPad on your network.<br>
+  Play and control the <b>Unity Editor</b> from any browser, Mac, iPhone or iPad on your network,<br>
+  or embed it inside your agent IDE (ADE).<br>
   <b>English</b> · <a href="README.es.md">Español</a>
 </p>
 
@@ -57,6 +58,16 @@ https://github.com/terrizzza/remote-player-for-unity.git?path=/Packages/com.terr
 
 Several people can watch at once. All of them can control the game.
 
+### Embed it in your agent IDE
+
+The player is a normal web page, so it fits anywhere a web page does: the browser panel of an ADE (agent IDE) such as Orca or Cursor, a dashboard, or an `<iframe>`. Open `http://localhost:47801` there and play the game next to your agent, which can compile and press Play [over HTTP](#for-scripts-and-ai-agents).
+
+```html
+<iframe src="http://localhost:47801" allow="autoplay; fullscreen; gamepad"></iframe>
+```
+
+### A window of its own
+
 To get it in a window of its own, without browser bars:
 
 ```sh
@@ -75,7 +86,7 @@ Measured on an M4 with a 1320×2868 game. Browsers only let secure pages decode 
 
 **Choppy over Wi-Fi?** Lower the resolution first, to 720p or 540p. A data limit is for poor connections: JPEG pays for it in frames. Without a limit, the server already lowers the JPEG quality when the network cannot keep up.
 
-**Unity can stay covered or minimized.** While someone is watching and Unity is in the background, the package holds the game at the streamed frame rate and, on Mac, slows down the repainting of Unity's own windows. Both go back to normal when Unity comes to the front.
+**Unity can stay covered or minimized.** While someone is watching and Unity is in the background, the package holds the game at the streamed frame rate and, on Mac, slows down the repainting of Unity's own windows. Both go back to normal when Unity comes to the front. On Mac, pressing Play no longer brings Unity to the front either.
 
 ## Input
 

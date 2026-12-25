@@ -25,6 +25,9 @@ namespace Terrizzza.RemotePlayer
         {
             KeepAwake();
             CreateWakeEvent();
+            // A slow reload leaves time to switch to another app, so it is held whether or not Unity is in front now.
+            HoldActivation(EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isPlaying);
+            EditorApplication.playModeStateChanged += s => HoldActivation(s == PlayModeStateChange.ExitingEditMode);
             CompilationPipeline.compilationStarted += _ =>
             {
                 compiled = 0;
@@ -46,6 +49,7 @@ namespace Terrizzza.RemotePlayer
 
         static void EditorControlTick()
         {
+            if (!EditorApplication.isPlayingOrWillChangePlaymode) HoldActivation(false); // Play was cancelled
             double now = EditorApplication.timeSinceStartup;
             // Unity only refreshes assets when it gains focus; refresh ourselves so edits made while locked compile.
             if (!InternalEditorUtility.isApplicationActive && !EditorApplication.isPlayingOrWillChangePlaymode && !EditorBusy && now >= nextRefresh)
@@ -157,6 +161,38 @@ namespace Terrizzza.RemotePlayer
         static void WakeMacEditor()
         {
             if (wakeEvent != IntPtr.Zero) MsgPost(macApp, postSel, wakeEvent, false);
+        }
+
+        [DllImport(ObjC)] static extern IntPtr class_getInstanceMethod(IntPtr cls, IntPtr sel);
+        [DllImport(ObjC)] static extern IntPtr method_getImplementation(IntPtr method);
+        [DllImport(ObjC)] static extern IntPtr method_setImplementation(IntPtr method, IntPtr implementation);
+
+        const string ActivateKey = "RemotePlayer.activate"; // Unity's own implementation while held; must outlive the domain reload
+
+        /// Entering Play, Unity focuses the Game view and brings the whole app to the front. While held, that activation does nothing;
+        /// clicks, the Dock and Cmd-Tab do not go through it.
+        static void HoldActivation(bool hold)
+        {
+            if (Application.platform != RuntimePlatform.OSXEditor) return;
+            string original = SessionState.GetString(ActivateKey, "");
+            if (hold == (original != "")) return;
+            try
+            {
+                var activate = class_getInstanceMethod(objc_getClass("NSApplication"), sel_registerName("activateIgnoringOtherApps:"));
+                if (activate == IntPtr.Zero) return;
+                if (hold)
+                {
+                    SessionState.SetString(ActivateKey, method_getImplementation(activate).ToInt64().ToString());
+                    // -[NSObject self] does nothing and, unlike a C# callback, survives the domain reload.
+                    method_setImplementation(activate, method_getImplementation(class_getInstanceMethod(objc_getClass("NSObject"), sel_registerName("self"))));
+                }
+                else
+                {
+                    method_setImplementation(activate, new IntPtr(long.Parse(original)));
+                    SessionState.EraseString(ActivateKey);
+                }
+            }
+            catch (Exception e) { Debug.LogWarning("[RemotePlayer] Could not keep Unity in the background: " + e.Message); }
         }
 
         static void KeepAwake()
