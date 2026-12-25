@@ -44,6 +44,15 @@ https://github.com/terrizzza/remote-player-for-unity.git?path=/Packages/com.terr
 
 *Tools › Remote Player* shows the exact address. The server starts by itself whenever Unity opens.
 
+## Where it works
+
+| | Made for | Tested on |
+|---|---|---|
+| **Unity Editor** (the server) | Unity 6 on macOS, Windows or Linux | macOS with Apple silicon. **Windows and Linux are supported in code but have not been run yet**. |
+| **Viewer** | Any device with a modern browser: Windows, macOS, Linux, Android, iPhone, iPad… | Chrome and Edge on Windows 11; Chrome, Firefox and WebKit (Safari's engine, at iPhone and iPad sizes) on macOS |
+
+The package is C# and the web client is a single page, with nothing to install on the viewing device. The Swift code in this repo is only the [optional native apps](#native-apps-optional) for Apple devices.
+
 ## What the browser gives you
 
 | Button | What it does |
@@ -80,7 +89,7 @@ open -na "Google Chrome" --args --app=http://<IP>:47801       # macOS
 | Viewer | Picture | Up to |
 |---|---|---|
 | Browser on the same Mac, at `localhost` | Hardware H.264, full resolution | 120 fps, about 20 ms of delay |
-| Everything else: network, native apps, Windows, Linux | JPEG | 60 fps |
+| Everything else: network, native apps, Unity on Windows or Linux | JPEG | 60 fps |
 
 Measured on an M4 with a 1320×2868 game. Browsers only let secure pages decode video in hardware, and `localhost` counts as one while a LAN address does not. If you open this same Mac's LAN address, the server sends you to `localhost`.
 
@@ -158,7 +167,7 @@ It is a development tool **for your local network**:
 
 ## Limitations
 
-- H.264 is only for browsers on the same Mac, and they all share one stream, at the lowest limits any of them chose.
+- H.264 needs Unity on a Mac and is only for browsers on that Mac, and they all share one stream, at the lowest limits any of them chose.
 - Sensor axes arrive as CoreMotion reports them, not remapped to Unity's conventions.
 - The iOS app does not send a physical keyboard.
 

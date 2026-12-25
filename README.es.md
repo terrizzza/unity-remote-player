@@ -44,6 +44,15 @@ https://github.com/terrizzza/remote-player-for-unity.git?path=/Packages/com.terr
 
 La dirección exacta sale en *Tools › Remote Player*. El servidor arranca solo cada vez que abres Unity.
 
+## Dónde funciona
+
+| | Pensado para | Probado en |
+|---|---|---|
+| **Editor de Unity** (el servidor) | Unity 6 en macOS, Windows o Linux | macOS con Apple silicon. **En Windows y Linux el código está preparado, pero aún no se ha ejecutado**. |
+| **Visor** | Cualquier dispositivo con un navegador moderno: Windows, macOS, Linux, Android, iPhone, iPad… | Chrome y Edge en Windows 11; Chrome, Firefox y WebKit (el motor de Safari, a tamaño de iPhone y iPad) en macOS |
+
+El paquete es C# y el cliente web es una sola página: no hay que instalar nada en el dispositivo que mira. El código Swift de este repo es solo el de las [apps nativas opcionales](#apps-nativas-opcional) para dispositivos de Apple.
+
 ## Qué tienes en el navegador
 
 | Botón | Qué hace |
@@ -80,7 +89,7 @@ open -na "Google Chrome" --args --app=http://<IP>:47801       # macOS
 | Visor | Imagen | Hasta |
 |---|---|---|
 | Navegador en el mismo Mac, en `localhost` | H.264 por hardware, resolución completa | 120 fps, unos 20 ms de retraso |
-| Todo lo demás: red, apps nativas, Windows, Linux | JPEG | 60 fps |
+| Todo lo demás: red, apps nativas, Unity en Windows o Linux | JPEG | 60 fps |
 
 Medido en un M4 con un juego a 1320×2868. Los navegadores solo dejan descodificar vídeo por hardware a las páginas seguras: `localhost` lo es y una dirección de la red no. Si abres la IP de este mismo Mac, el servidor te lleva a `localhost`.
 
@@ -158,7 +167,7 @@ Es una herramienta de desarrollo **para tu red local**:
 
 ## Limitaciones
 
-- El H.264 es solo para navegadores en el mismo Mac, y todos comparten el mismo vídeo, con los límites más bajos que haya elegido cualquiera.
+- El H.264 necesita Unity en un Mac y es solo para navegadores en ese mismo Mac, y todos comparten el mismo vídeo, con los límites más bajos que haya elegido cualquiera.
 - Los ejes de los sensores llegan como los da CoreMotion, sin adaptar a los de Unity.
 - La app de iOS no envía el teclado físico.
 

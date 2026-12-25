@@ -143,7 +143,9 @@ namespace Terrizzza.RemotePlayer
         static void AllowRebindAfterReload(Socket s)
         {
             int on = 1;
-            if (Application.platform == RuntimePlatform.OSXEditor) setsockopt(s.Handle, 0xFFFF, 0x4, ref on, 4); // SOL_SOCKET, SO_REUSEADDR
+            // SOL_SOCKET, SO_REUSEADDR. Windows needs neither.
+            if (Application.platform == RuntimePlatform.OSXEditor) setsockopt(s.Handle, 0xFFFF, 0x4, ref on, 4);
+            else if (Application.platform == RuntimePlatform.LinuxEditor) setsockopt(s.Handle, 1, 2, ref on, 4);
         }
 
         static void Stop()
@@ -387,8 +389,8 @@ namespace Terrizzza.RemotePlayer
             if (Application.targetFrameRate != heldRate) Application.targetFrameRate = heldRate;
         }
 
-        /// The Game view texture is stored top-down. Halves it as often as it can first: one big step skips pixels, and then
-        /// edges flicker as they move.
+        /// The Game view texture is stored top-down, except on OpenGL, and JPEG encoding wants it bottom-up.
+        /// Halves it as often as it can first: one big step skips pixels, and then edges flicker as they move.
         static void CopyScaled(RenderTexture src, RenderTexture target, bool upright)
         {
             var prevActive = RenderTexture.active;
@@ -403,7 +405,7 @@ namespace Terrizzza.RemotePlayer
                 if (from != src) RenderTexture.ReleaseTemporary(from);
                 from = half;
             }
-            if (upright) Graphics.Blit(from, target, new Vector2(1, -1), new Vector2(0, 1));
+            if (upright && SystemInfo.graphicsUVStartsAtTop) Graphics.Blit(from, target, new Vector2(1, -1), new Vector2(0, 1));
             else Graphics.Blit(from, target);
             RenderTexture.active = prevActive; // Blit leaves the target active; releasing it then logs a warning
             if (from != src) RenderTexture.ReleaseTemporary(from);

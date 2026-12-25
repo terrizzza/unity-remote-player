@@ -28,7 +28,7 @@ namespace Terrizzza.RemotePlayer
                 webListener.Start();
                 var l = webListener;
                 new Thread(() => WebAcceptLoop(l)) { IsBackground = true, Name = "RemotePlayer web" }.Start();
-                WebStatus = "http://<this Mac>:" + port;
+                WebStatus = "http://<this computer>:" + port;
             }
             catch (Exception e)
             {

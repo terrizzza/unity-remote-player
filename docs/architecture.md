@@ -79,6 +79,7 @@ Each of these cost a bug. Check here before "simplifying" the code.
 **Picture**
 
 - `ImageConversion.EncodeNativeArrayToJPG` only works on the main thread since Unity 6 and crashes elsewhere. `EncodeArrayToJPG` is safe.
+- The Game view texture is upside down on Metal, Direct3D and Vulkan, but not on OpenGL (`SystemInfo.graphicsUVStartsAtTop`).
 - While the game is paused, `AsyncGPUReadback` never completes by itself.
 - Frame buffers are reused. Allocating about 10 MB per frame stalls the Editor when they are collected.
 - Presenting Unity's own windows can cost half the GPU on a large display. There is no setting for that, so the native library intercepts it while nobody is using Unity.

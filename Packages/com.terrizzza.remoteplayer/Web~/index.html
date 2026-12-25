@@ -41,7 +41,7 @@
   #main.left #split, #main.right #split { width: 5px; cursor: col-resize; }
   #main.con #split { display: block; }
   #main.con #console { display: flex; }
-  #view { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
+  #view { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
   #busy { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(30,31,34,.92); padding: 18px 26px; border-radius: 14px; text-align: center; display: none; pointer-events: none; }
   #busy b { display: block; font-size: 15px; margin-top: 10px; }
   #busy small { color: var(--dim); }
@@ -62,7 +62,7 @@
   .l2 { background: rgba(255,60,60,.16); } .l2::before { content: "⛔️ "; }
   .l0::before { content: "ℹ️ "; }
   .log::before { float: left; margin-right: 6px; }
-  #login { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: #000c; }
+  #login { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: none; align-items: center; justify-content: center; background: #000c; }
   #login div { background: var(--bar); padding: 18px; border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
 </style>
 </head>
@@ -122,7 +122,7 @@ function paint(image, w, h) {
   if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
   imgW = w; imgH = h;
   screen2d.drawImage(image, 0, 0);
-  image.close();
+  if (image.close) image.close();
   frames++;
 }
 
@@ -145,12 +145,19 @@ function onVideo(data) {
   decoder.decode(new EncodedVideoChunk({ type: key ? "key" : "delta", timestamp: head.getFloat64(8, true) * 1000, data: new Uint8Array(data, 16) }));
 }
 
+const decodeJpeg = window.createImageBitmap ? blob => createImageBitmap(blob) : blob => new Promise((done, fail) => { // Safari before 15
+  const img = new Image(), url = URL.createObjectURL(blob);
+  img.onload = () => { URL.revokeObjectURL(url); done(img); };
+  img.onerror = () => { URL.revokeObjectURL(url); fail(); };
+  img.src = url;
+});
+
 // Decodes off the main thread. Every frame is acknowledged, painted or not: the server waits for it.
 async function onFrame(blob) {
   const seq = ++frameSeq, from = ws;
   try {
-    const bmp = await createImageBitmap(blob);
-    if (seq < painted) bmp.close(); // a newer frame finished first
+    const bmp = await decodeJpeg(blob);
+    if (seq < painted) { if (bmp.close) bmp.close(); } // a newer frame finished first
     else { painted = seq; paint(bmp, bmp.width, bmp.height); }
   } catch {} // a corrupt frame is skipped
   if (from === ws) send({ t: "ack" });
@@ -160,7 +167,7 @@ async function onFrame(blob) {
 let sound = null, soundAt = 0;
 function toggleSound() {
   if (sound) { sound.close(); sound = null; }
-  else { sound = new AudioContext({ sampleRate: 48000 }); sound.resume(); soundAt = 0; }
+  else { sound = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 }); sound.resume(); soundAt = 0; }
   send({ t: "audio", d: !!sound }); render();
 }
 function onAudio(data) {
@@ -201,7 +208,7 @@ function addLog(level, msg, stack) {
   div.hidden = true; // showLogs reveals it
   logs.push({ level, div, text: msg.toLowerCase(), key: JSON.stringify([level, msg, stack]) });
   const box = $("logs");
-  stick ||= box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  stick = stick || box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
   box.appendChild(div);
   if (logs.length > 1000) logs.shift().div.remove();
   if (!logsQueued) { logsQueued = true; requestAnimationFrame(showLogs); }

@@ -35,7 +35,7 @@ namespace Terrizzza.RemotePlayer
             string token = EditorGUILayout.TextField("Token (optional)", RemotePlayerSettings.Token);
             int quality = EditorGUILayout.IntSlider("JPEG quality", RemotePlayerSettings.Quality, 30, 95);
             int maxWidth = EditorGUILayout.IntSlider("Max width", RemotePlayerSettings.MaxWidth, 320, 3840);
-            int fps = EditorGUILayout.IntSlider(new GUIContent("Max FPS", "Above 60 only for browsers on this Mac; the network gets up to 60."), RemotePlayerSettings.Fps, 10, 120);
+            int fps = EditorGUILayout.IntSlider(new GUIContent("Max FPS", "Above 60 only for browsers on the same Mac; everything else gets up to 60."), RemotePlayerSettings.Fps, 10, 120);
             if (EditorGUI.EndChangeCheck())
             {
                 bool restart = enabled != RemotePlayerSettings.Enabled || port != RemotePlayerSettings.Port;
@@ -55,7 +55,7 @@ namespace Terrizzza.RemotePlayer
                 .SelectMany(n => n.GetIPProperties().UnicastAddresses)
                 .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork && RemotePlayerServer.IsLocalNetwork(a.Address) && !System.Net.IPAddress.IsLoopback(a.Address))
                 .Select(a => a.Address.ToString());
-            EditorGUILayout.LabelField("This Mac", string.Join(", ", ips));
+            EditorGUILayout.LabelField("This computer", string.Join(", ", ips));
             EditorGUILayout.LabelField("Web client", RemotePlayerServer.WebStatus.StartsWith("http") ? string.Join(", ", ips.Select(ip => $"http://{ip}:{RemotePlayerSettings.Port + 1}")) : RemotePlayerServer.WebStatus);
 #if !RP_INPUTSYSTEM
             EditorGUILayout.HelpBox("Input System package not installed: keyboard/mouse from the client are ignored. The legacy Input Manager cannot be injected.", MessageType.Warning);
