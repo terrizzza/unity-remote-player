@@ -137,6 +137,7 @@ curl localhost:47801/control/refresh   # también: save, recompile, play, stop, 
 ## Seguridad
 
 - Solo acepta conexiones desde IPs privadas (192.168/16, 10/8, 172.16/12, 100.64/10 —Tailscale/WireGuard— y loopback).
+- Está pensado para la red local. Para usarlo desde fuera, monta un túnel WireGuard (o Tailscale) hasta tu red y abre la misma dirección; no abras los puertos en el router.
 - Token opcional: si lo pones, todos los clientes deben enviarlo.
 - Varios visores a la vez: todos ven el juego y todos pueden controlarlo.
 - `/control/*` solo responde a peticiones desde el propio ordenador.
@@ -193,7 +194,7 @@ Play and control the **Unity Editor** from another device on your network: brows
 
 **Native apps** (optional, `Client/`): build the `RemotePlayerMac` scheme (ad-hoc signed, see the commands above). For iOS pick your own team and bundle identifier in Xcode, or pass `DEVELOPMENT_TEAM=` and `PRODUCT_BUNDLE_IDENTIFIER=` to `xcodebuild`.
 
-**Security**: private IPs only, optional token, `/control/*` endpoints answer loopback only, Editor-only code (never in player builds).
+**Security**: made for the local network. To use it from outside, set up a WireGuard (or Tailscale) tunnel to your network and open the same address; do not forward the ports on your router. Private IPs only, optional token, `/control/*` endpoints answer loopback only, Editor-only code (never in player builds).
 
 **Protocol**: `[u32 length][u8 type][payload]` over TCP (WebSocket for the browser); type 1 = JSON, type 2 = JPEG frame, type 3 = 16-bit PCM sound (off until the viewer asks; web client only for now), type 4 = H.264 video (`[2][key][0 ×6][f64 LE capture ms][Annex B]`, browsers on the same Mac that send `{"t":"video","d":true}`; acknowledged with `{"t":"ack","b":4}`). `{"t":"quality","side":720,"kbps":10000}` limits that viewer's picture (0 = no limit). Test with `python3 tools/protocol_test.py <ip>`.
 
