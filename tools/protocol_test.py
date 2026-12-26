@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end check against a running Editor: stream, Play/Stop, picture limits, fit to window, key, mouse, touch, gamepad.
+"""End-to-end check against a running Editor: stream, H.264, Play/Stop, picture limits, fit to window, key, mouse, touch, gamepad.
 Usage: protocol_test.py [host] [port] [token]"""
 import json, socket, struct, sys, time
 
@@ -48,6 +48,15 @@ def short_side(jpg):
         i += 2 + struct.unpack(">H", jpg[i + 2:i + 4])[0]
     return min(struct.unpack(">HH", jpg[i + 5:i + 9]))
 
+def video(s, seconds=2):
+    """H.264 and JPEG frames received in that time."""
+    end, n = time.time() + seconds, [0, 0]
+    while time.time() < end:
+        t, p = read(s)
+        if t == 4: n[0] += 1; send(s, {"t": "ack", "b": 4})
+        elif t == 2: n[1] += 1; send(s, {"t": "ack"})
+    return n
+
 def reconnect_until(state, timeout=60):
     end = time.time() + timeout
     while time.time() < end:
@@ -75,6 +84,15 @@ frames, state, jpg = pump(s, 3)
 assert frames > 0 and jpg[:2] == b"\xff\xd8", "no JPEG frames"
 open("/tmp/urp-frame-edit.jpg", "wb").write(jpg)
 print(f"OK stream in {state}: {frames / 3:.0f} fps, {len(jpg)} bytes/frame")
+
+send(s, {"t": "video", "d": True}); video(s, 0.5); h264, jpegs = video(s)
+if h264:  # only where the Editor can encode it
+    assert jpegs == 0, "both H.264 and JPEG"
+    other = connect(); send(other, {"t": "video", "d": True}); send(other, {"t": "quality", "side": 240, "kbps": 1000}); video(other, 0.5)
+    assert video(other)[0] > 5, "no H.264 with limits"
+    other.close()
+    print(f"OK H.264: {h264 / 2:.0f} fps, and with limits at the same time")
+send(s, {"t": "video"}); video(s, 0.5); assert video(s, 1)[1] > 0, "did not go back to JPEG"
 
 _, before = view(connect())
 send(s, {"t": "fit", "x": 700, "y": 500, "d": True})

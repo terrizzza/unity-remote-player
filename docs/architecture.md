@@ -58,7 +58,7 @@ Outside the package, `tools/protocol_test.py` is the end-to-end test. It uses th
 2. Each viewer is ready or not by itself: its unacknowledged frames, and its data limit. A slow viewer never holds back the others.
 3. The Game view's texture is scaled on the GPU, halving it step by step when it shrinks a lot. A single big step makes edges shimmer.
 4. **JPEG:** read back asynchronously, encoded once per distinct quality and sent. Viewers with the same size share the capture.
-5. **H.264:** the texture is copied on the GPU into a pixel buffer that goes straight to the hardware encoder.
+5. **H.264:** the texture is copied on the GPU into a pixel buffer that goes straight to the hardware encoder. There are two streams: one for viewers without limits and another for those with a limit, chosen or imposed by a slow network (`AdaptVideo`). The hardware cannot encode two full pictures at 120 fps, so the second only gets what the first leaves.
 6. The viewer acknowledges it, which makes room for the next.
 
 JPEG quality moves in steps of 10, at most once a second, because every change makes flat areas visibly jump. It drops when the viewer gets clearly less than 60 fps, or than the game's own rate if lower. It rises after 10 calm seconds, and that wait doubles each time rising did not work.
@@ -95,7 +95,9 @@ Each of these cost a bug. Check here before "simplifying" the code.
 
 **Browser**
 
-- `VideoDecoder` only exists on `localhost` or https. That is why LAN viewers get JPEG.
+- Chrome and Edge only have `VideoDecoder` on `localhost` or https. Opened by IP, `index.html` wraps each H.264 frame as a fragment of a live MP4 for a `<video>` (Media Source Extensions), which has no such rule. Safari has `VideoDecoder` everywhere. Firefox has neither good enough and gets JPEG.
+- That `<video>` is shown directly, under a transparent canvas that takes the input. `requestVideoFrameCallback` is not called for every frame, so copying them to the canvas would lose half.
+- An MP4 can only be freed up to a key frame, and the encoder makes them on demand, so the page asks for one every 20 MB.
 - `/ws` and `/control/*` reject requests that come from other websites.
 
 ## Known shortcuts

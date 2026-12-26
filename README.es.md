@@ -90,12 +90,12 @@ open -na "Google Chrome" --args --app=http://<IP>:47801       # macOS
 | Visor | Imagen | Hasta |
 |---|---|---|
 | Navegador en el mismo Mac, en `localhost` | H.264 por hardware, resolución completa | Sin límite. Medido: 120 fps, unos 20 ms de retraso |
-| [App de Windows y Linux](#windows-y-linux), por red | H.264 por hardware, resolución completa | Sin límite. Medido en Windows 11: 120 fps y 14 Mb/s a 640×1124 |
-| Todo lo demás: navegadores de la red, las otras apps, Unity en Windows o Linux | JPEG | Sin límite: lo que aguanten la red, la CPU y el visor |
+| Chrome, Edge y Safari en la red | H.264 por hardware, resolución completa | Sin límite. Medido a 1080×2340: 118 fps. Chrome y Edge añaden unos 45 ms de retraso |
+| Todo lo demás: Firefox en la red, Unity en Windows o Linux | JPEG | Sin límite: lo que aguanten la red, la CPU y el visor |
 
-Medido en un M4 con un juego a 1320×2868. Los navegadores solo dejan descodificar vídeo por hardware a las páginas seguras: `localhost` lo es y una dirección de la red no. La app de Windows y Linux no tiene esa restricción. Si abres la IP de este mismo Mac, el servidor te lleva a `localhost`.
+Medido en un M4 con un juego a 1320×2868. Si abres la IP de este mismo Mac, el servidor te lleva a `localhost`.
 
-**¿Va a tirones por Wi-Fi?** Baja primero la resolución, a 720p o 540p. El límite de datos es para conexiones flojas: con JPEG se paga en fps. Sin límite, el servidor ya baja solo la calidad JPEG cuando la red no da para más.
+**¿Va a tirones por Wi-Fi?** Baja primero la resolución, a 720p o 540p. Sin límite de datos, el servidor ya baja solo la calidad cuando la red no da para más. Con JPEG, el límite de datos se paga en fps.
 
 **Unity puede estar tapado o minimizado.** Mientras alguien mira y Unity está en segundo plano, en Mac el paquete frena el repintado de las ventanas de Unity, que vuelve a la normalidad al poner Unity delante. Los fps del juego no se tocan nunca. Dar a Play o quitar la pausa tampoco pone ya Unity en primer plano ni lo des-minimiza, en Mac, Windows y Linux.
 
@@ -149,7 +149,7 @@ Es una herramienta de desarrollo **para tu red local**:
 
 ## Limitaciones
 
-- El H.264 necesita Unity en un Mac y es solo para navegadores en ese mismo Mac y para la app de Windows y Linux. Todos comparten el mismo vídeo, con los límites más bajos que haya elegido cualquiera.
+- El H.264 necesita Unity en un Mac. Los visores sin límites comparten un vídeo. Los que tienen un límite propio o una conexión lenta comparten otro, con el más bajo de sus límites.
 - Los sensores de movimiento solo funcionan con un [cliente propio](docs/protocol.md): el navegador no los da a una página abierta por IP.
 
 ## Documentación

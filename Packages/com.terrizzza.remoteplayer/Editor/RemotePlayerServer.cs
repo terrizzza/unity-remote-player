@@ -543,6 +543,7 @@ namespace Terrizzza.RemotePlayer
                 missed = calm = 0;
                 patience = 10;
                 freeAt = 0;
+                PickStream();
             }
 
             public void FrameDue() => waiting = true;
@@ -571,6 +572,7 @@ namespace Terrizzza.RemotePlayer
             {
                 bool slow = missed > SmoothFps / 4;
                 missed = 0;
+                if (Video && !Local) AdaptVideo();
                 if (Video || (Local && Kbps == 0)) return;
                 calm = slow ? 0 : calm + 1;
                 if (slow && Quality > 40)

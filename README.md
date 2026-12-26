@@ -90,12 +90,12 @@ open -na "Google Chrome" --args --app=http://<IP>:47801       # macOS
 | Viewer | Picture | Up to |
 |---|---|---|
 | Browser on the same Mac, at `localhost` | Hardware H.264, full resolution | No limit. Measured: 120 fps, about 20 ms of delay |
-| [Windows and Linux app](#windows-and-linux), over the network | Hardware H.264, full resolution | No limit. Measured on Windows 11: 120 fps and 14 Mb/s at 640×1124 |
-| Everything else: browsers on the network, the other apps, Unity on Windows or Linux | JPEG | No limit: whatever the network, the CPU and the viewer can take |
+| Chrome, Edge and Safari on the network | Hardware H.264, full resolution | No limit. Measured at 1080×2340: 118 fps. Chrome and Edge add about 45 ms of delay |
+| Everything else: Firefox on the network, Unity on Windows or Linux | JPEG | No limit: whatever the network, the CPU and the viewer can take |
 
-Measured on an M4 with a 1320×2868 game. Browsers only let secure pages decode video in hardware, and `localhost` counts as one while a LAN address does not. The Windows and Linux app does not have that restriction. If you open this same Mac's LAN address, the server sends you to `localhost`.
+Measured on an M4 with a 1320×2868 game. If you open this same Mac's LAN address, the server sends you to `localhost`.
 
-**Choppy over Wi-Fi?** Lower the resolution first, to 720p or 540p. A data limit is for poor connections: JPEG pays for it in frames. Without a limit, the server already lowers the JPEG quality when the network cannot keep up.
+**Choppy over Wi-Fi?** Lower the resolution first, to 720p or 540p. Without a data limit, the server already lowers the quality when the network cannot keep up. With JPEG, a data limit is paid for in frames.
 
 **Unity can stay covered or minimized.** While someone is watching and Unity is in the background, on Mac the package slows down the repainting of Unity's own windows, which goes back to normal when Unity comes to the front. The game's frame rate is never touched. Pressing Play or resuming no longer brings Unity to the front or restores it if minimized, on Mac, Windows or Linux.
 
@@ -149,7 +149,7 @@ It is a development tool **for your local network**:
 
 ## Limitations
 
-- H.264 needs Unity on a Mac and is only for browsers on that Mac and the Windows and Linux app. They all share one stream, at the lowest limits any of them chose.
+- H.264 needs Unity on a Mac. Viewers without limits share one stream. Those with a limit of their own or a slow connection share another, at the lowest of their limits.
 - Motion sensors only work with a [client of your own](docs/protocol.md): browsers do not give them to a page opened by IP.
 
 ## Documentation

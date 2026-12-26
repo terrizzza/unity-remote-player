@@ -43,7 +43,7 @@ Coordinates go from 0 to 1 over the picture, with **y down**.
 | `{"t":"ack","b":4}` | H.264 frame decoded. |
 | `{"t":"ping","ts":123.4}` | Answered with `{"t":"pong","ts":123.4}`. |
 | `{"t":"quality","side":720,"kbps":10000}` | Limits for this viewer: short side in pixels (120 or more) and picture data in kb/s (500 or more). 0 or missing means no limit. |
-| `{"t":"video","d":true}` | Send H.264 instead of JPEG. Also asks for a fresh key frame after a decoding error. Ignored when the Editor cannot encode it, so keep handling JPEG. |
+| `{"t":"video","d":true}` | Send H.264 instead of JPEG. Also asks for a fresh key frame after a decoding error. Ignored when the Editor cannot encode it, so keep handling JPEG. `false` goes back to JPEG. |
 | `{"t":"audio","d":true}` | Turn sound on or off for this viewer. |
 | `{"t":"size","b":3}` | Pick an entry of the Game view's resolution list. |
 | `{"t":"fit","x":1320,"y":2868,"d":true}` | Give the Game view the size of this viewer's window, in pixels (at most 4096 on the long side). The last viewer to ask with `d` has it. Without `d` it is a resize, or a claim after reconnecting, and is ignored if another viewer has it or it has ended. Without `x` and `y` its viewer gives it up. It ends when anybody picks another size; 10 s after its viewer leaves, the previous size returns. |

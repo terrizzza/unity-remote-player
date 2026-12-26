@@ -1,4 +1,4 @@
-// Hardware H.264 for same-machine viewers: copies a Unity texture on the GPU into a pixel buffer and hands it to
+// Hardware H.264: copies a Unity texture on the GPU into a pixel buffer and hands it to
 // VideoToolbox, so frames never reach the CPU uncompressed. Also keeps the Editor's own windows from slowing the
 // stream down (see RPV_HoldWindows). Build with build.sh.
 #import <AppKit/AppKit.h>
@@ -16,25 +16,26 @@
 #include <vector>
 #include "IUnityGraphicsMetal.h"
 
-struct Job { id<MTLTexture> texture; double time; bool key; int bitrate, fps; };
-struct Packet { std::vector<uint8_t> data; double time; bool key; };
+struct Job { id<MTLTexture> texture; double time; bool key; int bitrate, fps, stream; };
+struct Packet { std::vector<uint8_t> data; double time; bool key; int stream; };
+struct Frame { double time; int stream; };
+
+static const int StreamCount = 2; // independent pictures, each with its own size, bit rate and key frames
 
 static IUnityGraphicsMetalV2* metal;
 static std::mutex lock;
 static std::condition_variable ready;
 static std::deque<Job> jobs;       // game thread -> render thread
 static std::deque<Packet> packets; // encoder -> sender thread
-static std::atomic<int> encoding;  // jobs accepted and not turned into a packet yet
+static std::atomic<int> encoding[StreamCount]; // jobs accepted and not turned into a packet yet
 static dispatch_queue_t encodeQueue = dispatch_queue_create("com.terrizzza.remoteplayer.video", DISPATCH_QUEUE_SERIAL);
 
 // Encode queue only.
-static VTCompressionSessionRef session;
-static int sessionW, sessionH, sessionBitrate;
+static struct Session { VTCompressionSessionRef session; int w, h, bitrate; } sessions[StreamCount];
 
 // Render thread only.
-static CVPixelBufferPoolRef pool;
+static struct Pool { CVPixelBufferPoolRef pool; int w, h; } pools[StreamCount];
 static CVMetalTextureCacheRef cache;
-static int poolW, poolH;
 
 /// Declares in the sequence header that frames are never reordered. VideoToolbox leaves it out, and browsers then hold
 /// back a dozen frames just in case. The header ends with that flag (0), a stop bit and zeros.
@@ -57,9 +58,9 @@ static void DeclareNoReordering(std::vector<uint8_t>& set)
 
 static void OnEncoded(void*, void* frame, OSStatus status, VTEncodeInfoFlags, CMSampleBufferRef sample)
 {
-    double* time = (double*)frame;
-    Packet p { {}, *time, false };
-    delete time;
+    Frame* f = (Frame*)frame;
+    Packet p { {}, f->time, false, f->stream };
+    delete f;
     if (status == noErr && sample && CMSampleBufferDataIsReady(sample))
     {
         static const uint8_t start[] = { 0, 0, 0, 1 };
@@ -95,7 +96,7 @@ static void OnEncoded(void*, void* frame, OSStatus status, VTEncodeInfoFlags, CM
             }
         else p.data.clear();
     }
-    encoding--;
+    encoding[p.stream]--;
     if (p.data.empty()) return;
     {
         std::lock_guard<std::mutex> g(lock);
@@ -104,15 +105,16 @@ static void OnEncoded(void*, void* frame, OSStatus status, VTEncodeInfoFlags, CM
     ready.notify_one();
 }
 
-static bool PrepareSession(int w, int h, int bitrate, int fps)
+static bool PrepareSession(Session& s, int w, int h, int bitrate, int fps)
 {
-    if (session && (w != sessionW || h != sessionH))
+    auto& session = s.session;
+    if (session && (w != s.w || h != s.h))
     {
         VTCompressionSessionInvalidate(session);
         CFRelease(session);
         session = nullptr;
     }
-    auto set = [](CFStringRef k, CFTypeRef v) { VTSessionSetProperty(session, k, v); };
+    auto set = [&](CFStringRef k, CFTypeRef v) { VTSessionSetProperty(session, k, v); };
     if (!session)
     {
         if (VTCompressionSessionCreate(nullptr, w, h, kCMVideoCodecType_H264, nullptr, nullptr, nullptr, OnEncoded, nullptr, &session) != noErr)
@@ -120,7 +122,7 @@ static bool PrepareSession(int w, int h, int bitrate, int fps)
             session = nullptr;
             return false;
         }
-        sessionW = w; sessionH = h; sessionBitrate = 0;
+        s.w = w; s.h = h; s.bitrate = 0;
         set(kVTCompressionPropertyKey_RealTime, kCFBooleanTrue);
         set(kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse);
         set(kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_H264_ConstrainedBaseline_AutoLevel); // one reference frame, as declared above
@@ -132,30 +134,31 @@ static bool PrepareSession(int w, int h, int bitrate, int fps)
         set(kVTCompressionPropertyKey_TransferFunction, kCVImageBufferTransferFunction_ITU_R_709_2);
         set(kVTCompressionPropertyKey_YCbCrMatrix, kCVImageBufferYCbCrMatrix_ITU_R_709_2);
     }
-    if (bitrate != sessionBitrate) set(kVTCompressionPropertyKey_AverageBitRate, (__bridge CFTypeRef)@(sessionBitrate = bitrate));
+    if (bitrate != s.bitrate) set(kVTCompressionPropertyKey_AverageBitRate, (__bridge CFTypeRef)@(s.bitrate = bitrate));
     return true;
 }
 
 static void Encode(CVPixelBufferRef pixels, const Job& job)
 {
     int w = (int)CVPixelBufferGetWidth(pixels), h = (int)CVPixelBufferGetHeight(pixels);
-    if (PrepareSession(w, h, job.bitrate, job.fps))
+    if (PrepareSession(sessions[job.stream], w, h, job.bitrate, job.fps))
     {
         auto options = job.key ? @{ (__bridge id)kVTEncodeFrameOptionKey_ForceKeyFrame: @YES } : nil;
-        auto time = new double(job.time);
-        if (VTCompressionSessionEncodeFrame(session, pixels, CMTimeMake((int64_t)(job.time * 1000), 1000000), kCMTimeInvalid,
-                                            (__bridge CFDictionaryRef)options, time, nullptr) == noErr) return;
-        delete time;
+        auto frame = new Frame { job.time, job.stream };
+        if (VTCompressionSessionEncodeFrame(sessions[job.stream].session, pixels, CMTimeMake((int64_t)(job.time * 1000), 1000000), kCMTimeInvalid,
+                                            (__bridge CFDictionaryRef)options, frame, nullptr) == noErr) return;
+        delete frame;
     }
-    encoding--;
+    encoding[job.stream]--;
 }
 
-static bool PreparePool(id<MTLDevice> device, int w, int h)
+static bool PreparePool(Pool& p, id<MTLDevice> device, int w, int h)
 {
+    auto& pool = p.pool;
     if (!cache && CVMetalTextureCacheCreate(nullptr, nullptr, device, nullptr, &cache) != kCVReturnSuccess) return false;
-    if (pool && w == poolW && h == poolH) return true;
+    if (pool && w == p.w && h == p.h) return true;
     if (pool) { CVPixelBufferPoolRelease(pool); pool = nullptr; }
-    poolW = w; poolH = h;
+    p.w = w; p.h = h;
     return CVPixelBufferPoolCreate(nullptr, nullptr, (__bridge CFDictionaryRef)@{
         (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
         (id)kCVPixelBufferWidthKey: @(w), (id)kCVPixelBufferHeightKey: @(h),
@@ -168,9 +171,9 @@ static bool Copy(const Job& job, id<MTLCommandBuffer> commands)
 {
     auto source = job.texture;
     int w = (int)source.width & ~1, h = (int)source.height & ~1; // H.264 needs even sizes
-    if (!PreparePool(source.device, w, h)) return false;
+    if (!PreparePool(pools[job.stream], source.device, w, h)) return false;
     CVPixelBufferRef pixels = nullptr;
-    if (CVPixelBufferPoolCreatePixelBuffer(nullptr, pool, &pixels) != kCVReturnSuccess) return false;
+    if (CVPixelBufferPoolCreatePixelBuffer(nullptr, pools[job.stream].pool, &pixels) != kCVReturnSuccess) return false;
     CVMetalTextureRef target = nullptr;
     if (CVMetalTextureCacheCreateTextureFromImage(nullptr, cache, pixels, nullptr, source.pixelFormat, w, h, 0, &target) != kCVReturnSuccess)
     {
@@ -200,7 +203,7 @@ static void UNITY_INTERFACE_API OnRenderEvent(int)
         jobs.pop_front();
     }
     metal->EndCurrentCommandEncoder();
-    if (!Copy(job, metal->CurrentCommandBuffer())) { encoding--; return; }
+    if (!Copy(job, metal->CurrentCommandBuffer())) { encoding[job.stream]--; return; }
     metal->CommitCurrentCommandBuffer(); // now, instead of whenever Unity next commits
 }
 
@@ -254,12 +257,14 @@ extern "C"
     /// Render event to issue after each RPV_Queue; null when this Editor has no usable Metal interface.
     UNITY_INTERFACE_EXPORT void* RPV_Event() { return metal ? (void*)OnRenderEvent : nullptr; }
 
-    /// The texture must be 8-bit BGRA. time comes back with the encoded frame.
-    UNITY_INTERFACE_EXPORT void RPV_Queue(void* texture, double time, int key, int bitrate, int fps)
+    UNITY_INTERFACE_EXPORT int RPV_Streams() { return StreamCount; }
+
+    /// The texture must be 8-bit BGRA. time and stream (from 0) come back with the encoded frame.
+    UNITY_INTERFACE_EXPORT void RPV_Queue(void* texture, double time, int key, int bitrate, int fps, int stream)
     {
-        encoding++;
+        encoding[stream]++;
         std::lock_guard<std::mutex> g(lock);
-        jobs.push_back({ (__bridge id<MTLTexture>)texture, time, key != 0, bitrate, fps });
+        jobs.push_back({ (__bridge id<MTLTexture>)texture, time, key != 0, bitrate, fps, stream });
     }
 
     /// Main thread. While held, covered windows are not presented and visible ones only ten times a second.
@@ -279,10 +284,10 @@ extern "C"
         return wanted;
     }
 
-    UNITY_INTERFACE_EXPORT int RPV_Encoding() { return encoding; }
+    UNITY_INTERFACE_EXPORT int RPV_Encoding(int stream) { return encoding[stream]; }
 
     /// Waits for the next frame (Annex B). Returns its size, 0 on timeout, or minus the size when the buffer is too small.
-    UNITY_INTERFACE_EXPORT int RPV_Take(uint8_t* buffer, int capacity, int timeoutMs, double* time, int* key)
+    UNITY_INTERFACE_EXPORT int RPV_Take(uint8_t* buffer, int capacity, int timeoutMs, double* time, int* key, int* stream)
     {
         std::unique_lock<std::mutex> g(lock);
         if (!ready.wait_for(g, std::chrono::milliseconds(timeoutMs), [] { return !packets.empty(); })) return 0;
@@ -292,6 +297,7 @@ extern "C"
         memcpy(buffer, p.data.data(), size);
         *time = p.time;
         *key = p.key;
+        *stream = p.stream;
         packets.pop_front();
         return size;
     }

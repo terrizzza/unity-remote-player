@@ -2,7 +2,7 @@
   "name": "com.terrizzza.remoteplayer",
   "version": "0.1.0",
   "displayName": "Remote Player for Unity",
-  "description": "Play and control the Unity Editor from any browser, Mac, iPhone or iPad on your network. Streams the Game view and receives keyboard, mouse, touch, gamepad and sensor input. Editor only: nothing goes into your builds.",
+  "description": "Play and control the Unity Editor from any browser on your network. Streams the Game view and receives keyboard, mouse, touch and gamepad input. Editor only: nothing goes into your builds.",
   "unity": "6000.0",
   "keywords": [
     "remote",
