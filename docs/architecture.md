@@ -17,7 +17,6 @@ flowchart LR
   VT --> NET
   PCM --> NET
   NET <--> WEB["Browser"]
-  NET <--> APP["macOS and iOS apps"]
   NET -->|"input, commands"| DEV
 ```
 
@@ -39,7 +38,7 @@ Inside `Packages/com.terrizzza.remoteplayer/`. `RemotePlayerServer` is one stati
 
 Unity ignores folders ending in `~`: `Web~` is served from disk and `Native~` is only source code.
 
-Outside the package: `Client/` has the SwiftUI apps (`Shared/` is common to both), `Client/Desktop/` (Electron) and `Client/Android/` (WebView), which open the web client and share the form in `Client/Desktop/ui/`, and `tools/protocol_test.py` the end-to-end test.
+Outside the package, `tools/protocol_test.py` is the end-to-end test. It uses the TCP port, 47800; the browser uses the other one.
 
 ## Threads
 
@@ -96,7 +95,7 @@ Each of these cost a bug. Check here before "simplifying" the code.
 
 **Browser**
 
-- `VideoDecoder` only exists on `localhost` or https. That is why LAN viewers get JPEG. The Electron app declares `http` a secure scheme to get H.264, and in exchange denies every permission a page can ask for.
+- `VideoDecoder` only exists on `localhost` or https. That is why LAN viewers get JPEG.
 - `/ws` and `/control/*` reject requests that come from other websites.
 
 ## Known shortcuts
@@ -104,7 +103,7 @@ Each of these cost a bug. Check here before "simplifying" the code.
 Deliberate limits are marked `shortcut:` in the code, with when to upgrade each one:
 
 ```sh
-grep -rn "shortcut:" Packages Client
+grep -rn "shortcut:" Packages
 ```
 
 ---

@@ -7,12 +7,12 @@
 <h1 align="center">Remote Player for Unity</h1>
 
 <p align="center">
-  Juega y controla el <b>Editor de Unity</b> desde cualquier navegador, Mac, iPhone o iPad de tu red,<br>
+  Juega y controla el <b>Editor de Unity</b> desde cualquier navegador de tu red,<br>
   o incrústalo en tu IDE de agentes (ADE).<br>
   <a href="README.md">English</a> · <b>Español</b>
 </p>
 
-Solo envía la imagen del Game view y recibe lo que haces: teclado, ratón, multitáctil, mando y sensores de movimiento. No comparte la pantalla y no hace falta tocar la ventana de Unity.
+Solo envía la imagen del Game view y recibe lo que haces: teclado, ratón, multitáctil y mando. No comparte la pantalla y no hace falta tocar la ventana de Unity.
 
 <p align="center"><img src="docs/images/web-client.png" width="100%" alt="El cliente web: Pocket Dunk en marcha en el Editor, con la consola de Unity acoplada a la derecha"></p>
 
@@ -51,7 +51,7 @@ La dirección exacta sale en *Tools › Remote Player*. El servidor arranca solo
 | **Editor de Unity** (el servidor) | Unity 6 en macOS, Windows o Linux | macOS con Apple silicon. **En Windows y Linux el código está preparado, pero aún no se ha ejecutado**. |
 | **Visor** | Cualquier dispositivo con un navegador moderno: Windows, macOS, Linux, Android, iPhone, iPad… | Chrome y Edge en Windows 11; Chrome, Firefox y WebKit (el motor de Safari, a tamaño de iPhone y iPad) en macOS |
 
-El paquete es C# y el cliente web es una sola página: no hay que instalar nada en el dispositivo que mira. El resto del código de este repo son las [apps opcionales](#apps-nativas-opcional).
+El paquete es C# y el cliente web es una sola página: no hay que instalar nada en el dispositivo que mira.
 
 ## Qué tienes en el navegador
 
@@ -113,57 +113,10 @@ El paquete crea dispositivos virtuales del **Input System**: teclado, ratón, pa
 | Ajuste | Por defecto | |
 |---|---|---|
 | Server enabled | Sí | |
-| Port | 47800 | Apps Swift. El navegador, Electron y Android usan el siguiente, 47801. |
+| Port | 47800 | TCP directo, para [clientes propios](docs/protocol.md). El navegador usa el siguiente, 47801. |
 | Token | Vacío | Si lo pones, todos los visores deben escribirlo. |
 | JPEG quality | 70 | El máximo al que puede llegar por red. |
 | Max width | 1280 | Para los visores de la red que reciben JPEG. |
-
-## Apps nativas (opcional)
-
-En [`Client/`](Client). Ninguna es necesaria: con el navegador basta.
-
-### Apple
-
-Clientes SwiftUI para macOS 14 e iOS/iPadOS 17 o superior. Añaden multitáctil nativo (hasta 10 dedos) y sensores de movimiento. Todavía no tienen sonido ni H.264. Necesitas Xcode.
-
-**macOS**, sin cuenta de Apple:
-
-```sh
-cd Client
-xcodebuild -project RemotePlayer.xcodeproj -scheme RemotePlayerMac -configuration Release -derivedDataPath build build
-open "build/Build/Products/Release/Remote Player for Unity.app"
-```
-
-**iPhone e iPad**: abre `Client/RemotePlayer.xcodeproj`, elige el target **RemotePlayeriOS** y, en *Signing & Capabilities*, tu equipo y un *Bundle Identifier* tuyo. Después ejecútalo en el dispositivo. La primera vez, confía en el desarrollador en *Ajustes › General › VPN y gestión de dispositivos* y activa el *Modo desarrollador* si lo pide. Por terminal:
-
-```sh
-xcodebuild -project Client/RemotePlayer.xcodeproj -scheme RemotePlayeriOS -destination 'generic/platform=iOS' \
-  -allowProvisioningUpdates DEVELOPMENT_TEAM=<TEAM_ID> PRODUCT_BUNDLE_IDENTIFIER=com.tunombre.remoteplayer build
-```
-
-### Windows y Linux
-
-El cliente web en una ventana de Electron. Recibe H.264 por la red, recuerda la dirección, arranca con sonido y deja al juego los atajos del navegador. F10 cambia de ordenador y F11 es pantalla completa. Necesitas Node.js.
-
-```sh
-cd Client/Desktop
-npm install
-npm start          # probarla
-npm run dist       # .exe portable y .AppImage para x64, en dist/
-```
-
-### Android
-
-El cliente web en una app a pantalla completa, para Android 11 o superior. Añade los sensores de movimiento y arranca con sonido. Atrás cambia de ordenador. Necesitas JDK 17 o superior y el SDK de Android, con `ANDROID_HOME` apuntando a él.
-
-```sh
-cd Client/Android
-./gradlew assembleDebug
-adb install app/build/outputs/apk/debug/app-debug.apk
-```
-
-> [!NOTE]
-> La app de Windows se ha probado en Windows 11, por red. Las de Linux y Android compilan, pero aún no se han ejecutado en esos sistemas.
 
 ## Para scripts y agentes de IA
 
@@ -197,8 +150,7 @@ Es una herramienta de desarrollo **para tu red local**:
 ## Limitaciones
 
 - El H.264 necesita Unity en un Mac y es solo para navegadores en ese mismo Mac y para la app de Windows y Linux. Todos comparten el mismo vídeo, con los límites más bajos que haya elegido cualquiera.
-- Los ejes de los sensores llegan como los da CoreMotion, sin adaptar a los de Unity.
-- La app de iOS no envía el teclado físico.
+- Los sensores de movimiento solo funcionan con un [cliente propio](docs/protocol.md): el navegador no los da a una página abierta por IP.
 
 ## Documentación
 

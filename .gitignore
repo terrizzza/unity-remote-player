@@ -1,12 +1,4 @@
 .DS_Store
-# Xcode / SwiftPM
-build/
-DerivedData/
-*.xcuserstate
-xcuserdata/
-.swiftpm/
-.build/
-*.dmg
 # Unity (if a test project is ever placed here)
 [Ll]ibrary/
 [Tt]emp/
@@ -14,9 +6,3 @@ xcuserdata/
 [Ll]ogs/
 UserSettings/
 __pycache__/
-# Electron and Android clients
-node_modules/
-dist/
-.gradle/
-.kotlin/
-local.properties

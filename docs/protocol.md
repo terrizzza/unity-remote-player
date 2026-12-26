@@ -2,7 +2,7 @@
 
 [README](../README.md) · [Architecture](architecture.md) · **Protocol** · [Development](development.md)
 
-Everything a client needs. The reference implementations are [`index.html`](../Packages/com.terrizzza.remoteplayer/Web~/index.html) (WebSocket), [`RemoteSession.swift`](../Client/Shared/RemoteSession.swift) (TCP) and [`protocol_test.py`](../tools/protocol_test.py) (TCP, about 100 lines).
+Everything a client needs. The reference implementations are [`index.html`](../Packages/com.terrizzza.remoteplayer/Web~/index.html) (WebSocket) and [`protocol_test.py`](../tools/protocol_test.py) (TCP, about 100 lines).
 
 ## Transport
 

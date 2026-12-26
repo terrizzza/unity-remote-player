@@ -61,19 +61,13 @@ Packages/com.terrizzza.remoteplayer/Native~/build.sh "/path/to/Unity.app"
 
 It makes a universal binary (Apple silicon and Intel). Restart Unity afterwards. If you add an exported function, call the newest one first in `StartVideo`, so that an Editor with the old library falls back to JPEG.
 
-## Native apps
-
-`Client/RemotePlayer.xcodeproj` is generated from `Client/project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen). After adding files or settings, edit the `.yml` and run `xcodegen` inside `Client/`. The build commands are in the [README](../README.md#native-apps-optional).
-
-The Electron and Android apps call `toggleSound`, `send`, `sound` and `state` of `index.html` by name: keep them when you change it.
-
 ## Conventions
 
-- Smallest change that solves the whole problem. No new dependencies: the package, the web client and the test have none. Electron stays inside `Client/Desktop/`.
+- Smallest change that solves the whole problem. No new dependencies: the package, the web client and the test have none.
 - Comments explain what the code cannot show, usually a Unity quirk.
 - A deliberate limit gets `shortcut: <the limit>, <when to upgrade>`.
 - New files in the package need their `.meta`. Let Unity create it.
-- A change in the protocol touches the server, `index.html`, [`protocol.md`](protocol.md) and, if they use it, the Swift apps.
+- A change in the protocol touches the server, `index.html` and [`protocol.md`](protocol.md).
 - User-facing changes go in both READMEs.
 
 ---

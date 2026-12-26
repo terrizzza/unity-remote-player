@@ -1,6 +1,6 @@
 # Remote Player for Unity
 
-> Unity Editor package (Unity 6+, MIT) that streams the Game view to any browser, Mac, iPhone or iPad on the local network and sends keyboard, mouse, touch, gamepad and motion input back. It also lets scripts and AI agents compile, play and stop the Editor over HTTP from the same machine.
+> Unity Editor package (Unity 6+, MIT) that streams the Game view to any browser on the local network and sends keyboard, mouse, touch and gamepad input back. It also lets scripts and AI agents compile, play and stop the Editor over HTTP from the same machine.
 
 - Install: https://github.com/terrizzza/remote-player-for-unity.git?path=/Packages/com.terrizzza.remoteplayer
 - Web client: http://localhost:47801 on the machine running Unity, http://<LAN-IP>:47801 from other devices. It is a plain web page: embed it in an agent IDE's browser panel or an iframe

@@ -7,12 +7,12 @@
 <h1 align="center">Remote Player for Unity</h1>
 
 <p align="center">
-  Play and control the <b>Unity Editor</b> from any browser, Mac, iPhone or iPad on your network,<br>
+  Play and control the <b>Unity Editor</b> from any browser on your network,<br>
   or embed it inside your agent IDE (ADE).<br>
   <b>English</b> · <a href="README.es.md">Español</a>
 </p>
 
-It streams only the Game view and sends your input back: keyboard, mouse, multitouch, gamepad and motion sensors. No screen sharing, and you never have to touch Unity's window.
+It streams only the Game view and sends your input back: keyboard, mouse, multitouch and gamepad. No screen sharing, and you never have to touch Unity's window.
 
 <p align="center"><img src="docs/images/web-client.png" width="100%" alt="The web client: Pocket Dunk running in the Editor, with Unity's console docked on the right"></p>
 
@@ -51,7 +51,7 @@ https://github.com/terrizzza/remote-player-for-unity.git?path=/Packages/com.terr
 | **Unity Editor** (the server) | Unity 6 on macOS, Windows or Linux | macOS with Apple silicon. **Windows and Linux are supported in code but have not been run yet**. |
 | **Viewer** | Any device with a modern browser: Windows, macOS, Linux, Android, iPhone, iPad… | Chrome and Edge on Windows 11; Chrome, Firefox and WebKit (Safari's engine, at iPhone and iPad sizes) on macOS |
 
-The package is C# and the web client is a single page, with nothing to install on the viewing device. The rest of the code in this repo is the [optional apps](#native-apps-optional).
+The package is C# and the web client is a single page, with nothing to install on the viewing device.
 
 ## What the browser gives you
 
@@ -113,57 +113,10 @@ The package creates virtual **Input System** devices: keyboard, mouse, touchscre
 | Setting | Default | |
 |---|---|---|
 | Server enabled | On | |
-| Port | 47800 | Swift apps. The browser, Electron and Android use the next one, 47801. |
+| Port | 47800 | Raw TCP, for [clients of your own](docs/protocol.md). The browser uses the next one, 47801. |
 | Token | Empty | If set, every viewer has to enter it. |
 | JPEG quality | 70 | The highest it may reach on the network. |
 | Max width | 1280 | For network viewers that get JPEG. |
-
-## Native apps (optional)
-
-In [`Client/`](Client). None is needed: the browser does the job.
-
-### Apple
-
-SwiftUI clients for macOS 14 and iOS/iPadOS 17 or newer. They add native multitouch (up to 10 fingers) and motion sensors. They have no sound and no H.264 yet. You need Xcode.
-
-**macOS**, no Apple account needed:
-
-```sh
-cd Client
-xcodebuild -project RemotePlayer.xcodeproj -scheme RemotePlayerMac -configuration Release -derivedDataPath build build
-open "build/Build/Products/Release/Remote Player for Unity.app"
-```
-
-**iPhone and iPad**: open `Client/RemotePlayer.xcodeproj`, pick the **RemotePlayeriOS** target and, in *Signing & Capabilities*, choose your team and a *Bundle Identifier* of your own. Then run it on your device. From the terminal:
-
-```sh
-xcodebuild -project Client/RemotePlayer.xcodeproj -scheme RemotePlayeriOS -destination 'generic/platform=iOS' \
-  -allowProvisioningUpdates DEVELOPMENT_TEAM=<TEAM_ID> PRODUCT_BUNDLE_IDENTIFIER=com.yourname.remoteplayer build
-```
-
-### Windows and Linux
-
-The web client in an Electron window. It gets H.264 over the network, remembers the address, starts with sound and leaves browser shortcuts to the game. F10 changes computer and F11 is full screen. You need Node.js.
-
-```sh
-cd Client/Desktop
-npm install
-npm start          # try it
-npm run dist       # portable .exe and .AppImage for x64, in dist/
-```
-
-### Android
-
-The web client in a full-screen app, for Android 11 or newer. It adds motion sensors and starts with sound. Back changes computer. You need JDK 17 or newer and the Android SDK, with `ANDROID_HOME` pointing at it.
-
-```sh
-cd Client/Android
-./gradlew assembleDebug
-adb install app/build/outputs/apk/debug/app-debug.apk
-```
-
-> [!NOTE]
-> The Windows app has been tested on Windows 11 over the network. The Linux and Android ones build, but have not been run on those systems yet.
 
 ## For scripts and AI agents
 
@@ -197,8 +150,7 @@ It is a development tool **for your local network**:
 ## Limitations
 
 - H.264 needs Unity on a Mac and is only for browsers on that Mac and the Windows and Linux app. They all share one stream, at the lowest limits any of them chose.
-- Sensor axes arrive as CoreMotion reports them, not remapped to Unity's conventions.
-- The iOS app does not send a physical keyboard.
+- Motion sensors only work with a [client of your own](docs/protocol.md): browsers do not give them to a page opened by IP.
 
 ## Documentation
 
