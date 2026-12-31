@@ -1,7 +1,7 @@
 {
   "name": "com.terrizzza.remoteplayer",
   "version": "0.1.0",
-  "displayName": "Remote Player for Unity",
+  "displayName": "Unity Remote Player",
   "description": "Play and control the Unity Editor from any browser on your network. Streams the Game view and receives keyboard, mouse, touch and gamepad input. Editor only: nothing goes into your builds.",
   "unity": "6000.0",
   "keywords": [
@@ -16,7 +16,7 @@
     "name": "terrizzza",
     "url": "https://terrizzza.com"
   },
-  "documentationUrl": "https://github.com/terrizzza/remote-player-for-unity#readme",
-  "licensesUrl": "https://github.com/terrizzza/remote-player-for-unity/blob/main/LICENSE",
+  "documentationUrl": "https://github.com/terrizzza/unity-remote-player#readme",
+  "licensesUrl": "https://github.com/terrizzza/unity-remote-player/blob/main/LICENSE",
   "dependencies": {}
 }

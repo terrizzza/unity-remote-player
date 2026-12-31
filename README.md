@@ -2,9 +2,9 @@
   <a href="https://pocketdunk.terrizzza.com/en/"><img src=".github/pocket-dunk-firma.png" width="100%" alt="Pocket Dunk: Infinite Basketball, on the App Store and Google Play"></a>
 </p>
 
-<p align="center"><img src=".github/icon.png" width="112" alt="Remote Player for Unity icon"></p>
+<p align="center"><img src=".github/icon.png" width="112" alt="Unity Remote Player icon"></p>
 
-<h1 align="center">Remote Player for Unity</h1>
+<h1 align="center">Unity Remote Player</h1>
 
 <p align="center">
   Play and control the <b>Unity Editor</b> from any browser on your network,<br>
@@ -20,7 +20,7 @@ It streams only the Game view and sends your input back: keyboard, mouse, multit
 > **🤖 Let your AI set it up.** Open your Unity project with your coding agent (Claude Code, Codex, Cursor…) and say:
 >
 > ```
-> Look at this repo and set it up in my Unity project: https://github.com/terrizzza/remote-player-for-unity
+> Look at this repo and set it up in my Unity project: https://github.com/terrizzza/unity-remote-player
 > ```
 >
 > [`AGENTS.md`](AGENTS.md) has the exact steps for the agent.
@@ -30,7 +30,7 @@ It streams only the Game view and sends your input back: keyboard, mouse, multit
 **1. Install the package** (Unity 6 or newer): *Window › Package Manager › **+** › Install package from git URL…*
 
 ```
-https://github.com/terrizzza/remote-player-for-unity.git?path=/Packages/com.terrizzza.remoteplayer
+https://github.com/terrizzza/unity-remote-player.git?path=/Packages/com.terrizzza.remoteplayer
 ```
 
 **2. Turn on the Input System.** Install `com.unity.inputsystem` and set *Project Settings › Player › Active Input Handling* to **Input System Package** or **Both**.
@@ -114,7 +114,7 @@ The package creates virtual **Input System** devices: keyboard, mouse, touchscre
 |---|---|---|
 | Server enabled | On | |
 | Port | 47800 | Raw TCP, for [clients of your own](docs/protocol.md). The browser uses the next one, 47801. |
-| Token | Empty | If set, every viewer has to enter it. |
+| Token | Empty, so **no password** | If set, every viewer has to enter it. See [Security](#security). |
 | JPEG quality | 70 | The highest it may reach on the network. |
 | Max width | 1280 | For network viewers that get JPEG. |
 
@@ -129,12 +129,16 @@ curl localhost:47801/control/play      # also: stop, refresh, save, recompile, r
 
 ## Security
 
-It is a development tool **for your local network**:
+It is a development tool **for your local network**.
+
+> [!IMPORTANT]
+> **There is no password by default.** Anybody on the same network who opens the address can see the game and Unity's console, play, and use the Editor commands: Play, save, recompile, restart and close Unity. On a network you share with others, set a token in *Tools › Remote Player*, or turn the server off there when you are not using it.
 
 - Only private addresses can connect: LAN, link-local, loopback, and 100.64.0.0/10, which Tailscale uses.
 - To use it from outside, set up a WireGuard (or Tailscale) tunnel to your network and open the same address. **Do not forward the ports on your router.**
-- Traffic is not encrypted and the token is optional. On a network you share with strangers, set one.
-- `/control/*` only answers the computer running Unity, and other websites cannot use your browser to reach the Editor.
+- Traffic is not encrypted, and that includes the token.
+- `/control/*` only answers the computer running Unity. It does not ask for the token.
+- Requests that a browser sends from other websites are rejected.
 - It only exists in the Editor. Nothing ends up in your builds.
 
 ## Troubleshooting
@@ -149,6 +153,7 @@ It is a development tool **for your local network**:
 
 ## Limitations
 
+- The web client's buttons and messages are in Spanish for now.
 - H.264 needs Unity on a Mac. Viewers without limits share one stream. Those with a limit of their own or a slow connection share another, at the lowest of their limits.
 - Motion sensors only work with a [client of your own](docs/protocol.md): browsers do not give them to a page opened by IP.
 
@@ -164,6 +169,8 @@ It is a development tool **for your local network**:
 ## License
 
 [MIT](LICENSE)
+
+Independent project, not affiliated with or endorsed by Unity Technologies. Unity is a trademark of Unity Technologies.
 
 ---
 

@@ -2,7 +2,7 @@
 
 [README](../README.md) · [Architecture](architecture.md) · **Protocol** · [Development](development.md)
 
-Everything a client needs. The reference implementations are [`index.html`](../Packages/com.terrizzza.remoteplayer/Web~/index.html) (WebSocket) and [`protocol_test.py`](../tools/protocol_test.py) (TCP, about 100 lines).
+Everything a client needs. The reference implementations are [`index.html`](../Packages/com.terrizzza.remoteplayer/Web~/index.html) (WebSocket) and [`protocol_test.py`](../tools/protocol_test.py) (TCP, about 150 lines).
 
 ## Transport
 
@@ -25,7 +25,7 @@ WebSocket clients tell binary messages apart by that first byte.
 ## Session
 
 1. Connect and send `{"t":"hello","token":""}`. It must be the first message.
-2. A wrong token gets `{"t":"error","m":"bad token"}` and the connection closes.
+2. The token is empty by default, which lets everybody in. A wrong token gets `{"t":"error","m":"bad token"}` and the connection closes.
 3. The server replays the recent console, then sends `busy`, `sizes` and `state`, and starts streaming.
 4. **Acknowledge every frame.** The server stops after a few unacknowledged ones: 3 JPEG frames on the network, 4 on the same machine, 5 of H.264.
 
@@ -102,7 +102,7 @@ About 1.5 Mb/s in 48 kHz stereo. It does not count towards the data limit.
 | `/control/status` | `{"state","compiling","importing","compileErrors","pendingPlay","focused"}` |
 | `/control/<command>` | `play`, `stop`, `refresh`, `save`, `recompile`, `restart` or `quit`. Answers `{"ok":true}` at once, before running it: poll `status` for the result. |
 
-`/control/*` only answers the computer running Unity.
+`/control/*` only answers the computer running Unity, without asking for the token.
 
 ---
 

@@ -2,9 +2,9 @@
   <a href="https://pocketdunk.terrizzza.com/es/"><img src=".github/pocket-dunk-firma.png" width="100%" alt="Pocket Dunk: Infinite Basketball, en App Store y Google Play"></a>
 </p>
 
-<p align="center"><img src=".github/icon.png" width="112" alt="Icono de Remote Player for Unity"></p>
+<p align="center"><img src=".github/icon.png" width="112" alt="Icono de Unity Remote Player"></p>
 
-<h1 align="center">Remote Player for Unity</h1>
+<h1 align="center">Unity Remote Player</h1>
 
 <p align="center">
   Juega y controla el <b>Editor de Unity</b> desde cualquier navegador de tu red,<br>
@@ -20,7 +20,7 @@ Solo envía la imagen del Game view y recibe lo que haces: teclado, ratón, mult
 > **🤖 Que lo instale tu IA.** Abre tu proyecto de Unity con tu asistente (Claude Code, Codex, Cursor…) y dile:
 >
 > ```
-> Mira este repo y pónmelo en mi proyecto de Unity: https://github.com/terrizzza/remote-player-for-unity
+> Mira este repo y pónmelo en mi proyecto de Unity: https://github.com/terrizzza/unity-remote-player
 > ```
 >
 > En [`AGENTS.md`](AGENTS.md) tiene los pasos exactos.
@@ -30,7 +30,7 @@ Solo envía la imagen del Game view y recibe lo que haces: teclado, ratón, mult
 **1. Instala el paquete** (Unity 6 o superior): *Window › Package Manager › **+** › Install package from git URL…*
 
 ```
-https://github.com/terrizzza/remote-player-for-unity.git?path=/Packages/com.terrizzza.remoteplayer
+https://github.com/terrizzza/unity-remote-player.git?path=/Packages/com.terrizzza.remoteplayer
 ```
 
 **2. Activa el Input System.** Instala `com.unity.inputsystem` y pon *Project Settings › Player › Active Input Handling* en **Input System Package** o **Both**.
@@ -114,7 +114,7 @@ El paquete crea dispositivos virtuales del **Input System**: teclado, ratón, pa
 |---|---|---|
 | Server enabled | Sí | |
 | Port | 47800 | TCP directo, para [clientes propios](docs/protocol.md). El navegador usa el siguiente, 47801. |
-| Token | Vacío | Si lo pones, todos los visores deben escribirlo. |
+| Token | Vacío, es decir, **sin contraseña** | Si lo pones, todos los visores deben escribirlo. Mira [Seguridad](#seguridad). |
 | JPEG quality | 70 | El máximo al que puede llegar por red. |
 | Max width | 1280 | Para los visores de la red que reciben JPEG. |
 
@@ -129,12 +129,16 @@ curl localhost:47801/control/play      # también: stop, refresh, save, recompil
 
 ## Seguridad
 
-Es una herramienta de desarrollo **para tu red local**:
+Es una herramienta de desarrollo **para tu red local**.
+
+> [!IMPORTANT]
+> **De serie no tiene contraseña.** Cualquiera de la misma red que abra la dirección puede ver el juego y la consola de Unity, jugar y usar las órdenes del Editor: Play, guardar, recompilar, reiniciar y cerrar Unity. En una red que compartas con otros, pon un token en *Tools › Remote Player*, o apaga ahí el servidor cuando no lo uses.
 
 - Solo entran direcciones privadas: red local, link-local, loopback y 100.64.0.0/10, que es la de Tailscale.
 - Para usarlo desde fuera, monta un túnel WireGuard (o Tailscale) hasta tu red y abre la misma dirección. **No abras los puertos en el router.**
-- El tráfico no va cifrado y el token es opcional. En una red que compartas con desconocidos, ponlo.
-- `/control/*` solo responde al ordenador con Unity, y otras webs no pueden usar tu navegador para llegar al Editor.
+- El tráfico no va cifrado, y eso incluye el token.
+- `/control/*` solo responde al ordenador con Unity. No pide el token.
+- Se rechazan las peticiones que un navegador envía desde otras webs.
 - Solo existe en el Editor. En tus builds no entra nada.
 
 ## Problemas frecuentes
@@ -149,6 +153,7 @@ Es una herramienta de desarrollo **para tu red local**:
 
 ## Limitaciones
 
+- Los botones y mensajes del cliente web están en español por ahora.
 - El H.264 necesita Unity en un Mac. Los visores sin límites comparten un vídeo. Los que tienen un límite propio o una conexión lenta comparten otro, con el más bajo de sus límites.
 - Los sensores de movimiento solo funcionan con un [cliente propio](docs/protocol.md): el navegador no los da a una página abierta por IP.
 
@@ -166,6 +171,8 @@ En inglés, para que sirva a cualquiera:
 ## Licencia
 
 [MIT](LICENSE)
+
+Proyecto independiente, sin relación con Unity Technologies ni respaldo suyo. Unity es una marca de Unity Technologies.
 
 ---
 

@@ -7,7 +7,7 @@
 This repo has no Unity project of its own. Clone it and point any Unity 6 project that has the Input System at your copy, in its `Packages/manifest.json`:
 
 ```json
-"com.terrizzza.remoteplayer": "file:/path/to/remote-player-for-unity/Packages/com.terrizzza.remoteplayer"
+"com.terrizzza.remoteplayer": "file:/path/to/unity-remote-player/Packages/com.terrizzza.remoteplayer"
 ```
 
 Edits then compile in that project directly.
@@ -37,7 +37,7 @@ python3 tools/protocol_test.py [host] [port] [token]
 
 It checks the stream, Play and Stop, picture limits, every kind of input, and pause. It enters and leaves Play in the open project, so do not run it while somebody is playing.
 
-There are no other automatic tests. After touching the picture, check by hand: a browser at `localhost` (H.264), another device (JPEG), Unity in the background, pausing, and entering and leaving Play.
+There are no other automatic tests. After touching the picture, check by hand: a browser at `localhost` (H.264), another device with Chrome or Edge (H.264) and with Firefox (JPEG), Unity in the background, pausing, and entering and leaving Play.
 
 ## Add a button to the web client
 

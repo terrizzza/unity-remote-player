@@ -16,7 +16,7 @@ Work in the user's Unity project: the folder with `Assets/`, `Packages/manifest.
 In `Packages/manifest.json`, add to `"dependencies"`:
 
 ```json
-"com.terrizzza.remoteplayer": "https://github.com/terrizzza/remote-player-for-unity.git?path=/Packages/com.terrizzza.remoteplayer"
+"com.terrizzza.remoteplayer": "https://github.com/terrizzza/unity-remote-player.git?path=/Packages/com.terrizzza.remoteplayer"
 ```
 
 Requires Unity 6 (`6000.0`) or newer: check `ProjectSettings/ProjectVersion.txt`.
@@ -42,7 +42,7 @@ JSON means the server is running. If the user changed the port in *Tools › Rem
 - On the machine running Unity: `http://localhost:47801`. On a Mac this is also the fastest way, with hardware video.
 - From any other device on the network: `http://<LAN-IP>:47801`. Find the IP for them (macOS: `ipconfig getifaddr en0`; Windows: `ipconfig`; Linux: `hostname -I`).
 
-*Tools › Remote Player* shows the same address, the port and an optional token. If it goes choppy over Wi-Fi, tell them to lower the resolution with the gauge button.
+*Tools › Remote Player* shows the same address, the port and an optional token. **There is no password by default**: anybody on the same network can watch, play and use the Editor commands, including closing Unity. Tell the user, and suggest a token if they share the network. If it goes choppy over Wi-Fi, tell them to lower the resolution with the gauge button.
 
 It is meant for the local network. From outside, the way is a WireGuard or Tailscale tunnel. Never forward the ports on a router or expose them through a public proxy.
 

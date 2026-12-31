@@ -248,7 +248,7 @@ namespace Terrizzza.RemotePlayer
             if (Application.platform != RuntimePlatform.OSXEditor || SessionState.GetBool("RemotePlayer.awake", false)) return;
             try
             {
-                var reason = MsgStr(objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), "Remote Player for Unity");
+                var reason = MsgStr(objc_getClass("NSString"), sel_registerName("stringWithUTF8String:"), "Unity Remote Player");
                 var info = Msg0(objc_getClass("NSProcessInfo"), sel_registerName("processInfo"));
                 var activity = MsgActivity(info, sel_registerName("beginActivityWithOptions:reason:"), 0x00FFFFFFUL, reason); // NSActivityUserInitiatedAllowingIdleSystemSleep
                 Msg0(activity, sel_registerName("retain")); // held for the life of the process
