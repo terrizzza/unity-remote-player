@@ -1,6 +1,6 @@
 {
   "name": "com.terrizzza.remoteplayer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Unity Remote Player",
   "description": "Play and control the Unity Editor from any browser on your network. Streams the Game view and receives keyboard, mouse, touch and gamepad input. Editor only: nothing goes into your builds.",
   "unity": "6000.0",

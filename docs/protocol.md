@@ -25,7 +25,7 @@ WebSocket clients tell binary messages apart by that first byte.
 ## Session
 
 1. Connect and send `{"t":"hello","token":""}`. It must be the first message.
-2. The token is empty by default, which lets everybody in. A wrong token gets `{"t":"error","m":"bad token"}` and the connection closes.
+2. `token` is the PIN. Without one set, anything is accepted. A missing or wrong one gets an `error` and the connection closes; an empty one does not count as a try. The same goes for any other first message.
 3. The server replays the recent console, then sends `busy`, `sizes` and `state`, and starts streaming.
 4. **Acknowledge every frame.** The server stops after a few unacknowledged ones: 3 JPEG frames on the network, 4 on the same machine, 5 of H.264.
 
@@ -79,7 +79,7 @@ Only delivered while the game is playing.
 | `{"t":"log","l":0,"m":"text","st":"stack","dom":"a1b2c3d4","n":12}` | `l`: 0 log, 1 warning, 2 error. History is replayed on every connection: skip entries whose `n` you already have for the same `dom`. |
 | `{"t":"clear"}` | Empty the console: entering Play with Unity's *Clear on Play* on. |
 | `{"t":"pong","ts":123.4}` | |
-| `{"t":"error","m":"bad token"}` | |
+| `{"t":"error","m":"bad token","wait":0,"pin":true}` | `m` is `bad token` or `locked`: too many wrong tries, and nothing is accepted for `wait` seconds, not even the right one. `pin` is false if the server has a token from before the PIN, of any length. |
 
 ### H.264 frame
 
@@ -102,7 +102,9 @@ About 1.5 Mb/s in 48 kHz stereo. It does not count towards the data limit.
 | `/control/status` | `{"state","compiling","importing","compileErrors","pendingPlay","focused"}` |
 | `/control/<command>` | `play`, `stop`, `refresh`, `save`, `recompile`, `restart` or `quit`. Answers `{"ok":true}` at once, before running it: poll `status` for the result. |
 
-`/control/*` only answers the computer running Unity, without asking for the token.
+`/control/*` only answers the computer running Unity. With a PIN set it needs the header `X-Pin: 1234`: without it or with a wrong one it answers 401, and 429 with `{"error":"locked","wait":60}` after too many tries. A token from before the PIN is not asked for here.
+
+Every path answers 403 if the `Host` header is neither an IP address nor a local name (see `IsLocalName`).
 
 ---
 

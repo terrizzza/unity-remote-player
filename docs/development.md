@@ -32,10 +32,19 @@ Unity's log is `~/Library/Logs/Unity/Editor.log` on macOS and `%LOCALAPPDATA%\Un
 With the Editor open:
 
 ```sh
-python3 tools/protocol_test.py [host] [port] [token]
+python3 tools/protocol_test.py [host] [port] [PIN]
 ```
 
 It checks the stream, Play and Stop, picture limits, every kind of input, and pause. It enters and leaves Play in the open project, so do not run it while somebody is playing.
+
+Who gets in has its own test, which does not touch Play. Run it once without a PIN and once with one set in *Tools › Remote Player*:
+
+```sh
+python3 tools/access_test.py
+python3 tools/access_test.py 1234
+```
+
+The second ends by locking this computer out for a minute. Setting the PIN again skips the wait.
 
 There are no other automatic tests. After touching the picture, check by hand: a browser at `localhost` (H.264), another device with Chrome or Edge (H.264) and with Firefox (JPEG), Unity in the background, pausing, and entering and leaving Play.
 

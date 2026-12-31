@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """End-to-end check against a running Editor: stream, H.264, Play/Stop, picture limits, fit to window, key, mouse, touch, gamepad.
-Usage: protocol_test.py [host] [port] [token]"""
+Usage: protocol_test.py [host] [port] [PIN]"""
 import json, socket, struct, sys, time
 
 host = sys.argv[1] if len(sys.argv) > 1 else "127.0.0.1"

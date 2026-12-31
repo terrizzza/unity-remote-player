@@ -42,13 +42,13 @@ JSON means the server is running. If the user changed the port in *Tools › Rem
 - On the machine running Unity: `http://localhost:47801`. On a Mac this is also the fastest way, with hardware video.
 - From any other device on the network: `http://<LAN-IP>:47801`. Find the IP for them (macOS: `ipconfig getifaddr en0`; Windows: `ipconfig`; Linux: `hostname -I`).
 
-*Tools › Remote Player* shows the same address, the port and an optional token. **There is no password by default**: anybody on the same network can watch, play and use the Editor commands, including closing Unity. Tell the user, and suggest a token if they share the network. If it goes choppy over Wi-Fi, tell them to lower the resolution with the gauge button.
+*Tools › Remote Player* shows the same address, the port and an optional PIN. **There is no PIN by default**: anybody on the same network can watch, play and use the Editor commands, including closing Unity. Tell the user, and suggest a 4-digit PIN if they share the network. They set it in that window; do not choose it for them. If it goes choppy over Wi-Fi, tell them to lower the resolution with the gauge button.
 
 It is meant for the local network. From outside, the way is a WireGuard or Tailscale tunnel. Never forward the ports on a router or expose them through a public proxy.
 
 ## Do not
 
-- Do not commit secrets or the user's token: settings live in EditorPrefs, not in the project.
+- Do not commit secrets or the user's PIN: settings live in EditorPrefs, not in the project.
 - Do not copy this repo's `docs/` or `tools/` into the Unity project.
 
 ---
@@ -69,6 +69,8 @@ curl -s localhost:47801/control/<command>
 | `save`, `recompile` | |
 | `restart`, `quit` | Save first. While playing, `restart` only stops Play: send it again once `state` is `editing`. |
 
+If the answer is a 401, the user has set a PIN: ask them for it and send it with `-H 'X-Pin: 1234'`. Do not guess: 5 wrong tries lock this computer out for a minute or more (429). Do not write it in files or logs.
+
 Commands return at once, before they run. Poll `status` until `compiling` and `importing` are `false`, then look at `compileErrors`. No answer for a few seconds is normal while Unity reloads.
 
 - Send `stop` before editing scripts. Compiling during Play breaks most games.
@@ -86,12 +88,13 @@ Read [docs/architecture.md](docs/architecture.md) before changing the package: i
 | Capture, pace, quality, connections | `Editor/RemotePlayerServer.cs` |
 | H.264 | `Editor/RemotePlayerVideo.cs`, `Native~/RemotePlayerVideo.mm` |
 | Taps, keys, gamepad | `Editor/RemoteInput.cs` |
+| PIN, limit of tries, accepted names | `Editor/RemotePlayerAccess.cs` |
 | HTTP, WebSocket, `/control` | `Editor/RemotePlayerWeb.cs`, `Editor/RemotePlayerEditorControl.cs` |
 
 Rules:
 
 - There is no Unity project here. Compile through a project that references the package with `file:`.
-- Test with `python3 tools/protocol_test.py`. It enters and leaves Play in the open project.
+- Test with `python3 tools/protocol_test.py`. It enters and leaves Play in the open project. After touching access, also `tools/access_test.py`, without a PIN and with one.
 - Only the main thread may touch Unity. Everything from the network goes through `inbox`.
 - Every static field is lost when entering Play. Do not rely on them across it.
 - No new dependencies.

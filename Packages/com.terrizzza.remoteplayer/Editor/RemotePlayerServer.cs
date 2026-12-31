@@ -105,6 +105,7 @@ namespace Terrizzza.RemotePlayer
             EditorApplication.update += Tick;
             EditorApplication.playModeStateChanged += _ => Application.runInBackground = true;
             InitEditorControl();
+            LoadTries();
             Restart();
         }
 
@@ -153,6 +154,7 @@ namespace Terrizzza.RemotePlayer
             StopWeb();
             StopAudio();
             StopVideo();
+            SaveTries();
             foreach (var v in viewers) v.Close();
             viewers.Clear();
             SpinWait.SpinUntil(() => Volatile.Read(ref encoding) == 0, 1000); // native encoders must not outlive a domain reload
@@ -240,9 +242,12 @@ namespace Terrizzza.RemotePlayer
             var m = JsonUtility.FromJson<Msg>(Encoding.UTF8.GetString(payload));
             if (!authed)
             {
-                if (m.t != "hello" || (m.token ?? "") != RemotePlayerSettings.CachedToken)
+                int wait = 0;
+                var access = m.t == "hello" ? CheckAccess(((IPEndPoint)c.Tcp.Client.RemoteEndPoint).Address, m.token, out wait) : Access.Denied;
+                if (access != Access.Granted)
                 {
-                    c.SendJson("{\"t\":\"error\",\"m\":\"bad token\"}");
+                    c.SendJson("{\"t\":\"error\",\"m\":\"" + (access == Access.Locked ? "locked" : "bad token") + "\",\"wait\":" + wait
+                        + ",\"pin\":" + Json(RemotePlayerSettings.IsPin(RemotePlayerSettings.CachedToken)) + "}");
                     return false;
                 }
                 authed = true;

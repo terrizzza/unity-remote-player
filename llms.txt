@@ -5,7 +5,7 @@
 - Install: https://github.com/terrizzza/unity-remote-player.git?path=/Packages/com.terrizzza.remoteplayer
 - Web client: http://localhost:47801 on the machine running Unity, http://<LAN-IP>:47801 from other devices. It is a plain web page: embed it in an agent IDE's browser panel or an iframe
 - Input reaches only the Input System package, not the legacy Input Manager
-- No password by default: anybody on the network can watch and control the Editor. An optional token, sent unencrypted, is set in Tools › Remote Player
+- No PIN by default: anybody on the network can watch and control the Editor. An optional 4-digit PIN, set in Tools › Remote Player, is then required by the browser, custom clients and /control (header `X-Pin`). Wrong tries are limited; traffic is not encrypted
 - Editor only, never in builds. Local network only; from outside, through a WireGuard or Tailscale tunnel
 
 ## For agents

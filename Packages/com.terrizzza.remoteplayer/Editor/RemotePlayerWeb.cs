@@ -65,6 +65,12 @@ namespace Terrizzza.RemotePlayer
                 var lines = request.Split(new[] { "\r\n" }, StringSplitOptions.None);
                 var parts = lines[0].Split(' ');
                 string path = parts.Length > 1 ? parts[1] : "/";
+                if (!IsLocalName(Header(lines, "Host")))
+                {
+                    Reply(stream, "403 Forbidden", "text/plain", Encoding.UTF8.GetBytes("Open it by IP address or by a local name, such as my-computer.local"));
+                    tcp.Close();
+                    return;
+                }
                 string wsKey = Header(lines, "Sec-WebSocket-Key"), origin = Header(lines, "Origin");
                 // Any web page open in a browser of this network could reach us through it; only our own page may.
                 bool foreign = Header(lines, "Sec-Fetch-Site") == "cross-site" || (origin != null && !origin.EndsWith("//" + Header(lines, "Host"), StringComparison.OrdinalIgnoreCase));
@@ -86,6 +92,17 @@ namespace Terrizzza.RemotePlayer
                 // Localhost-only control for agents: /control/status, /control/<refresh|save|recompile|restart|quit|play|stop>.
                 if (path.StartsWith("/control/") && IPAddress.IsLoopback(((IPEndPoint)tcp.Client.RemoteEndPoint).Address))
                 {
+                    int wait = 0;
+                    // A token from before the PIN never applied here, and scripts may rely on that.
+                    var access = RemotePlayerSettings.IsPin(RemotePlayerSettings.CachedToken)
+                        ? CheckAccess(IPAddress.Loopback, Header(lines, "X-Pin"), out wait) : Access.Granted;
+                    if (access != Access.Granted)
+                    {
+                        Reply(stream, access == Access.Locked ? "429 Too Many Requests" : "401 Unauthorized", "application/json",
+                            Encoding.UTF8.GetBytes(access == Access.Locked ? "{\"error\":\"locked\",\"wait\":" + wait + "}" : "{\"error\":\"send the PIN in the X-Pin header\"}"));
+                        tcp.Close();
+                        return;
+                    }
                     string cmd = path.Substring(9);
                     if (cmd != "status") inbox.Enqueue(new Msg { t = "_ctl", c = cmd });
                     Reply(stream, "200 OK", "application/json", Encoding.UTF8.GetBytes(cmd == "status" ? statusJson : "{\"ok\":true}"));

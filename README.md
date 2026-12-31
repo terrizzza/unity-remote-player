@@ -114,7 +114,7 @@ The package creates virtual **Input System** devices: keyboard, mouse, touchscre
 |---|---|---|
 | Server enabled | On | |
 | Port | 47800 | Raw TCP, for [clients of your own](docs/protocol.md). The browser uses the next one, 47801. |
-| Token | Empty, so **no password** | If set, every viewer has to enter it. See [Security](#security). |
+| PIN | None | 4 digits, optional. *Set PIN*, *Change PIN* and *Remove* are in the same window. See [Security](#security). |
 | JPEG quality | 70 | The highest it may reach on the network. |
 | Max width | 1280 | For network viewers that get JPEG. |
 
@@ -127,18 +127,25 @@ curl localhost:47801/control/status    # {"state":"editing","compiling":false,�
 curl localhost:47801/control/play      # also: stop, refresh, save, recompile, restart, quit
 ```
 
+If you set a PIN, add it to each call: `curl -H 'X-Pin: 1234' localhost:47801/control/status`.
+
 ## Security
 
 It is a development tool **for your local network**.
 
 > [!IMPORTANT]
-> **There is no password by default.** Anybody on the same network who opens the address can see the game and Unity's console, play, and use the Editor commands: Play, save, recompile, restart and close Unity. On a network you share with others, set a token in *Tools › Remote Player*, or turn the server off there when you are not using it.
+> **There is no PIN by default.** Anybody on the same network who opens the address can see the game and Unity's console, play, and use the Editor commands: Play, save, recompile, restart and close Unity. On a network you share with others, set a PIN.
 
+**To set a PIN,** open *Tools › Remote Player* in Unity, type 4 digits and press *Set PIN*. *Change PIN* and *Remove* are there too. Either way, everybody connected is dropped and has to come back in.
+
+- With a PIN, the server sends no picture, sound or console and obeys nothing until it gets it: in the browser, in clients of your own and in `/control/*`. The page that asks for it does load.
+- After 5 wrong tries in a row, that address waits one minute, and twice as long after each further miss, up to an hour. 20 wrong tries within an hour, from all addresses together, close the door to addresses that had not got in before. The computer running Unity is spared from this second limit. Setting the PIN again resets it all.
+- The PIN is stored on your computer in Unity's preferences, unencrypted, never in the project. The browser remembers it.
 - Only private addresses can connect: LAN, link-local, loopback, and 100.64.0.0/10, which Tailscale uses.
 - To use it from outside, set up a WireGuard (or Tailscale) tunnel to your network and open the same address. **Do not forward the ports on your router.**
-- Traffic is not encrypted, and that includes the token.
-- `/control/*` only answers the computer running Unity. It does not ask for the token.
-- Requests that a browser sends from other websites are rejected.
+- Traffic is not encrypted, and that includes the PIN: it stops whoever opens the address, not whoever spies on your network.
+- `/control/*` only answers the computer running Unity.
+- Other websites cannot reach the Editor through your browser. To that end, the server only answers to an IP address, a name without dots, or one ending in `.local`, `.lan`, `.home`, `.internal`, `.home.arpa`, `.localdomain` or `.ts.net` (Tailscale). With any other name, use the IP.
 - It only exists in the Editor. Nothing ends up in your builds.
 
 ## Troubleshooting
@@ -147,7 +154,9 @@ It is a development tool **for your local network**.
 |---|---|
 | It does not connect | Same network, the address shown in *Tools › Remote Player*, and a firewall that lets Unity accept connections. |
 | I see the game but input does nothing | Install the Input System and set *Active Input Handling* to *Input System Package* or *Both*. |
-| It asks for a token | Enter the one in *Tools › Remote Player*, or clear it there. |
+| It asks for a PIN and I forgot it | Set another one or remove it in *Tools › Remote Player*. |
+| It asks for a token | It was set in a version before the PIN. It keeps working; set a PIN or remove it in *Tools › Remote Player*. |
+| "Open it by IP address…" | The name you used is not a local one. Use the IP. |
 | Under 60 fps on the same Mac after updating | Restart Unity. It cannot replace the video library while it is open. |
 | Fewer fps than expected | The package sets no limit, but the game may: look for `Application.targetFrameRate` and `QualitySettings.vSyncCount`. A game with no limit of its own can also fill the GPU and add delay. Look at your GPU load. Large monitors and other videos playing compete with the game. |
 

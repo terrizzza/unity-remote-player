@@ -28,6 +28,7 @@ Inside `Packages/com.terrizzza.remoteplayer/`. `RemotePlayerServer` is one stati
 |---|---|
 | `Editor/RemotePlayerServer.cs` | Connections, the main loop (`Tick`), capture, JPEG, per-viewer pace and quality. Start here. |
 | `Editor/RemotePlayerVideo.cs` | H.264: bindings to the native library and its sender thread. |
+| `Editor/RemotePlayerAccess.cs` | The PIN, the limit of wrong tries and the names the server answers to. |
 | `Editor/RemotePlayerWeb.cs` | HTTP, WebSocket, `/control/*`, the Game view's resolution list. |
 | `Editor/RemotePlayerEditorControl.cs` | Editor commands, compile progress, refreshing and staying awake in the background. |
 | `Editor/RemotePlayerAudio.cs` | Sound. `Runtime/RemotePlayerAudioTap.cs` is the component that taps the listener. |
@@ -50,7 +51,7 @@ Outside the package, `tools/protocol_test.py` is the end-to-end test. It uses th
 | Video, sound | One sender each, for all viewers. |
 | Tick | Wakes the Editor, twice per frame of the game, or every millisecond if the game sets no `targetFrameRate`. |
 
-`EditorPrefs` and nearly every Unity API work only on the main thread, which is why values such as the token have a cached copy.
+`EditorPrefs` and nearly every Unity API work only on the main thread, which is why values such as the PIN have a cached copy.
 
 ## A frame's journey
 
@@ -98,7 +99,8 @@ Each of these cost a bug. Check here before "simplifying" the code.
 - Chrome and Edge only have `VideoDecoder` on `localhost` or https. Opened by IP, `index.html` wraps each H.264 frame as a fragment of a live MP4 for a `<video>` (Media Source Extensions), which has no such rule. Safari has `VideoDecoder` everywhere. Firefox has neither good enough and gets JPEG.
 - That `<video>` is shown directly, under a transparent canvas that takes the input. `requestVideoFrameCallback` is not called for every frame, so copying them to the canvas would lose half.
 - An MP4 can only be freed up to a key frame, and the encoder makes them on demand, so the page asks for one every 20 MB.
-- `/ws` and `/control/*` reject requests that come from other websites.
+- `/ws` and `/control/*` reject requests that come from other websites. A website can also point its own domain at this computer and pass for our page (DNS rebinding), so the `Host` header must be an IP address or a name that no website can own.
+- The wrong tries survive entering Play in `SessionState`. Losing them in the domain reload would hand out new ones.
 
 ## Known shortcuts
 

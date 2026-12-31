@@ -114,7 +114,7 @@ El paquete crea dispositivos virtuales del **Input System**: teclado, ratón, pa
 |---|---|---|
 | Server enabled | Sí | |
 | Port | 47800 | TCP directo, para [clientes propios](docs/protocol.md). El navegador usa el siguiente, 47801. |
-| Token | Vacío, es decir, **sin contraseña** | Si lo pones, todos los visores deben escribirlo. Mira [Seguridad](#seguridad). |
+| PIN | Ninguno | 4 dígitos, opcional. *Set PIN*, *Change PIN* y *Remove* están en la misma ventana. Mira [Seguridad](#seguridad). |
 | JPEG quality | 70 | El máximo al que puede llegar por red. |
 | Max width | 1280 | Para los visores de la red que reciben JPEG. |
 
@@ -127,18 +127,25 @@ curl localhost:47801/control/status    # {"state":"editing","compiling":false,�
 curl localhost:47801/control/play      # también: stop, refresh, save, recompile, restart, quit
 ```
 
+Si pones un PIN, añádelo a cada llamada: `curl -H 'X-Pin: 1234' localhost:47801/control/status`.
+
 ## Seguridad
 
 Es una herramienta de desarrollo **para tu red local**.
 
 > [!IMPORTANT]
-> **De serie no tiene contraseña.** Cualquiera de la misma red que abra la dirección puede ver el juego y la consola de Unity, jugar y usar las órdenes del Editor: Play, guardar, recompilar, reiniciar y cerrar Unity. En una red que compartas con otros, pon un token en *Tools › Remote Player*, o apaga ahí el servidor cuando no lo uses.
+> **De serie no tiene PIN.** Cualquiera de la misma red que abra la dirección puede ver el juego y la consola de Unity, jugar y usar las órdenes del Editor: Play, guardar, recompilar, reiniciar y cerrar Unity. En una red que compartas con otros, pon un PIN.
 
+**Para poner un PIN,** abre *Tools › Remote Player* en Unity, escribe 4 dígitos y pulsa *Set PIN*. Ahí están también *Change PIN* y *Remove*. En los tres casos, quien esté conectado se cae y tiene que volver a entrar.
+
+- Con PIN, el servidor no envía imagen, sonido ni consola, ni obedece nada, hasta recibirlo: en el navegador, en clientes propios y en `/control/*`. La página que lo pide sí se carga.
+- Tras 5 fallos seguidos, esa dirección espera un minuto, y el doble con cada fallo más, hasta una hora. Con 20 fallos en una hora, entre todas las direcciones, ya no entra ninguna que no hubiera entrado antes. El ordenador con Unity se libra de este segundo límite. Volver a poner el PIN lo reinicia todo.
+- El PIN se guarda en tu ordenador, en las preferencias de Unity y sin cifrar, nunca en el proyecto. El navegador lo recuerda.
 - Solo entran direcciones privadas: red local, link-local, loopback y 100.64.0.0/10, que es la de Tailscale.
 - Para usarlo desde fuera, monta un túnel WireGuard (o Tailscale) hasta tu red y abre la misma dirección. **No abras los puertos en el router.**
-- El tráfico no va cifrado, y eso incluye el token.
-- `/control/*` solo responde al ordenador con Unity. No pide el token.
-- Se rechazan las peticiones que un navegador envía desde otras webs.
+- El tráfico no va cifrado, y eso incluye el PIN: frena a quien abra la dirección, no a quien espíe tu red.
+- `/control/*` solo responde al ordenador con Unity.
+- Otras webs no pueden llegar al Editor a través de tu navegador. Para eso, el servidor solo responde a una IP, a un nombre sin puntos o a uno acabado en `.local`, `.lan`, `.home`, `.internal`, `.home.arpa`, `.localdomain` o `.ts.net` (Tailscale). Con cualquier otro nombre, usa la IP.
 - Solo existe en el Editor. En tus builds no entra nada.
 
 ## Problemas frecuentes
@@ -147,7 +154,9 @@ Es una herramienta de desarrollo **para tu red local**.
 |---|---|
 | No conecta | Misma red, la dirección que sale en *Tools › Remote Player* y un cortafuegos que deje a Unity aceptar conexiones. |
 | Veo el juego, pero no responde | Instala el Input System y pon *Active Input Handling* en *Input System Package* o *Both*. |
-| Pide un token | Escribe el de *Tools › Remote Player* o bórralo ahí. |
+| Pide un PIN y no lo recuerdo | Pon otro o quítalo en *Tools › Remote Player*. |
+| Pide un token | Se puso en una versión anterior al PIN. Sigue valiendo; pon un PIN o quítalo en *Tools › Remote Player*. |
+| «Open it by IP address…» | El nombre que has usado no es local. Usa la IP. |
 | Menos de 60 fps en el mismo Mac tras actualizar | Reinicia Unity: no puede cambiar la biblioteca de vídeo mientras está abierto. |
 | Menos fps de los esperados | El paquete no pone límite, pero el juego puede tenerlo: busca `Application.targetFrameRate` y `QualitySettings.vSyncCount`. Un juego sin límite propio también puede llenar la GPU y añadir retraso. Mira la carga de la GPU. Los monitores grandes y otros vídeos compiten con el juego. |
 

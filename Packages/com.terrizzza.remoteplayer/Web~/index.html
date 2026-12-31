@@ -64,8 +64,8 @@
   .l2 { background: rgba(255,60,60,.16); } .l2::before { content: "⛔️ "; }
   .l0::before { content: "ℹ️ "; }
   .log::before { float: left; margin-right: 6px; }
-  #login { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: none; align-items: center; justify-content: center; background: #000c; }
-  #login div { background: var(--bar); padding: 18px; border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
+  #login { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: none; align-items: center; justify-content: center; background: #000; }
+  #login form { background: var(--bar); padding: 18px; border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
 </style>
 </head>
 <body>
@@ -73,7 +73,7 @@
 <div id="main" class="bottom"><div id="stage">
   <canvas id="view" tabindex="0" role="img" aria-label="Game view"></canvas>
   <div id="busy"><progress id="prog"></progress><b id="btitle"></b><small id="bdetail"></small></div>
-  <div id="login"><div><span>Token del servidor</span><input id="token" type="password"><button id="tokok">Conectar</button><small id="lerr"></small></div></div>
+  <div id="login"><form><label id="llabel" for="token"></label><input id="token" type="password" autocomplete="off" required><button>Conectar</button><small id="lerr" role="alert"></small></form></div>
 </div>
 <div id="split" title="Arrastra para redimensionar"></div>
 <div id="console">
@@ -338,10 +338,11 @@ function onAudio(data) {
 
 function onJson(m) {
   switch (m.t) {
-    case "state": state = m.s; wasConnected = true; if (busy === "reloading") busy = null; break;
+    case "state": state = m.s; if (token) localStorage.token = token; // it works
+      wasConnected = true; if (busy === "reloading") busy = null; break;
     case "busy": busy = m.s || null; busyDetail = m.d || ""; busyProg = m.p; break;
     case "pong": rtt = Date.now() / 1000 - m.ts; break;
-    case "error": $("login").style.display = "flex"; $("lerr").textContent = m.m; break;
+    case "error": askToken(m); break;
     case "sizes": sizes = m.list; sizeSel = m.sel; sizeOwn = m.own ?? -1; fitting = !!m.fit; sessionStorage.fit = fitting ? "1" : ""; if (fitting) sendFit(); break;
     case "clear": $("clear").onclick(); break;
     case "log": {
@@ -352,6 +353,19 @@ function onJson(m) {
     }
   }
   render();
+}
+
+// The server has a PIN, or a token from an older version, and did not take ours.
+function askToken(m) {
+  const locked = m.m === "locked", box = $("token");
+  $("llabel").textContent = m.pin ? "PIN de 4 dígitos" : "Token del servidor";
+  box.inputMode = m.pin ? "numeric" : "text";
+  if (m.pin) { box.maxLength = 4; box.pattern = "[0-9]{4}"; } else { box.removeAttribute("maxlength"); box.removeAttribute("pattern"); }
+  $("lerr").textContent = locked ? `Demasiados intentos. Espera ${m.wait < 90 ? m.wait + " s" : Math.ceil(m.wait / 60) + " min"}.` : token ? "No es correcto." : "";
+  if (!locked) { token = ""; localStorage.removeItem("token"); } // a wrong one would use up a try on every visit
+  $("clear").onclick(); // the PIN may have been set while this page was watching
+  $("login").style.display = "flex";
+  box.value = ""; box.focus();
 }
 
 function addLog(level, msg, stack) {
@@ -532,7 +546,7 @@ $("find").oninput = showLogs;
 $("collapse").onclick = () => { collapse = !collapse; localStorage.collapse = collapse ? "1" : "0"; markCollapse(); showLogs(); };
 function markCollapse() { $("collapse").classList.toggle("on", collapse); $("collapse").setAttribute("aria-pressed", collapse); }
 markCollapse();
-$("tokok").onclick = () => { token = $("token").value; localStorage.token = token; $("login").style.display = "none"; connect(); };
+$("login").firstChild.onsubmit = e => { e.preventDefault(); token = $("token").value; $("login").style.display = "none"; connect(); };
 
 // Pointer position normalized to the letterboxed image, y down (what the server expects).
 function norm(e) {
