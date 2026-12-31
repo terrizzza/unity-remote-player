@@ -52,7 +52,9 @@ Coordinates go from 0 to 1 over the picture, with **y down**.
 
 `{"t":"cmd","c":"play"}`. Commands: `play`, `stop`, `pause` (toggles), `step`, `refresh`, `save`, `recompile`, `restart`, `quit`.
 
-`play` during a compilation waits for it to finish. `restart` while playing only stops Play: send it again once the state is `editing`.
+`play` during a compilation waits for it to finish. `restart` while playing only stops Play: send it again once the state is `editing`. `quit` leaves Play by itself.
+
+`save`, `restart` and `quit` never open a dialog. A new scene with changes is saved as `Assets/Untitled.unity`, or the next free name. If something cannot be saved (a read-only file, a window with changes of its own), Unity stays open and `unsaved` in `/control/status` says what.
 
 ### Input
 
@@ -99,7 +101,7 @@ About 1.5 Mb/s in 48 kHz stereo. It does not count towards the data limit.
 |---|---|
 | `/` | The web client. |
 | `/ws` | WebSocket. Requests from other websites get a 403. |
-| `/control/status` | `{"state","compiling","importing","compileErrors","pendingPlay","focused"}` |
+| `/control/status` | `{"state","compiling","importing","compileErrors","pendingPlay","focused","unsaved"}`. `unsaved` is what the last `save`, `restart` or `quit` could not save, or `""`. |
 | `/control/<command>` | `play`, `stop`, `refresh`, `save`, `recompile`, `restart` or `quit`. Answers `{"ok":true}` at once, before running it: poll `status` for the result. |
 
 `/control/*` only answers the computer running Unity. With a PIN set it needs the header `X-Pin: 1234`: without it or with a wrong one it answers 401, and 429 with `{"error":"locked","wait":60}` after too many tries. A token from before the PIN is not asked for here.

@@ -99,7 +99,7 @@ namespace Terrizzza.RemotePlayer
         {
             // Import workers and batch-mode Editors run [InitializeOnLoad] too; only the interactive Editor may own the port.
             if (Application.isBatchMode || AssetDatabase.IsAssetImportWorkerProcess()) return;
-            AssemblyReloadEvents.beforeAssemblyReload += () => { SendBusy("reloading", null, -1); Stop(); };
+            AssemblyReloadEvents.beforeAssemblyReload += () => { SendBusy("reloading", null, -1); Stop(); KeepCommands(); };
             Application.logMessageReceivedThreaded += OnLog;
             EditorApplication.quitting += () => { EndFit(true); Stop(); };
             EditorApplication.update += Tick;

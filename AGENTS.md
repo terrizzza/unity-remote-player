@@ -63,11 +63,11 @@ curl -s localhost:47801/control/<command>
 
 | Command | Effect |
 |---|---|
-| `status` | `{"state","compiling","importing","compileErrors","pendingPlay","focused"}`. `state` is `editing`, `playing` or `paused`. |
+| `status` | `{"state","compiling","importing","compileErrors","pendingPlay","focused","unsaved"}`. `state` is `editing`, `playing` or `paused`. |
 | `refresh` | Import changed files and compile. |
 | `play`, `stop` | `play` waits for a running compilation. |
 | `save`, `recompile` | |
-| `restart`, `quit` | Save first. While playing, `restart` only stops Play: send it again once `state` is `editing`. |
+| `restart`, `quit` | Save first. While playing, `restart` only stops Play: send it again once `state` is `editing`. If Unity stays open, `unsaved` in `status` says what could not be saved: tell the user. |
 
 If the answer is a 401, the user has set a PIN: ask them for it and send it with `-H 'X-Pin: 1234'`. Do not guess: 5 wrong tries lock this computer out for a minute or more (429). Do not write it in files or logs.
 
@@ -94,7 +94,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing the package: i
 Rules:
 
 - There is no Unity project here. Compile through a project that references the package with `file:`.
-- Test with `python3 tools/protocol_test.py`. It enters and leaves Play in the open project. After touching access, also `tools/access_test.py`, without a PIN and with one.
+- Test with `python3 tools/protocol_test.py`. It enters and leaves Play in the open project. After touching access, also `tools/access_test.py`, without a PIN and with one. After touching save, restart or quit, `tools/quit_test.py`, with no other Editor open.
 - Only the main thread may touch Unity. Everything from the network goes through `inbox`.
 - Every static field is lost when entering Play. Do not rely on them across it.
 - No new dependencies.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """End-to-end check against a running Editor: stream, H.264, Play/Stop, picture limits, fit to window, key, mouse, touch, gamepad.
 Usage: protocol_test.py [host] [port] [PIN]"""
-import json, socket, struct, sys, time
+import json, os, socket, struct, sys, tempfile, time
 
 host = sys.argv[1] if len(sys.argv) > 1 else "127.0.0.1"
 port = int(sys.argv[2]) if len(sys.argv) > 2 else 47800
@@ -82,7 +82,7 @@ def view(s, seconds=1.5):
 s = connect()
 frames, state, jpg = pump(s, 3)
 assert frames > 0 and jpg[:2] == b"\xff\xd8", "no JPEG frames"
-open("/tmp/urp-frame-edit.jpg", "wb").write(jpg)
+open(os.path.join(tempfile.gettempdir(), "urp-frame-edit.jpg"), "wb").write(jpg)
 print(f"OK stream in {state}: {frames / 3:.0f} fps, {len(jpg)} bytes/frame")
 
 send(s, {"t": "video", "d": True}); video(s, 0.5); h264, jpegs = video(s)
@@ -124,7 +124,7 @@ send(s, {"t": "fit", "x": 640, "y": 360})
 size, sizes = view(s); assert sizes["fit"] and sizes["sel"] != before["sel"], "fit lost when entering Play"
 send(s, {"t": "size", "b": before["sel"]})
 frames, _, jpg = pump(s, 3)
-open("/tmp/urp-frame-play.jpg", "wb").write(jpg)
+open(os.path.join(tempfile.gettempdir(), "urp-frame-play.jpg"), "wb").write(jpg)
 print(f"OK playing, {frames / 3:.0f} fps")
 
 send(s, {"t": "quality", "side": 240, "kbps": 3000}); pump(s, 1)

@@ -46,6 +46,12 @@ python3 tools/access_test.py 1234
 
 The second ends by locking this computer out for a minute. Setting the PIN again skips the wait.
 
+Closing Unity has one too. It makes a temporary project, opens and closes Unity on it three times, and deletes it. Close other Editors that have the package first:
+
+```sh
+python3 tools/quit_test.py "/path/to/Unity"
+```
+
 There are no other automatic tests. After touching the picture, check by hand: a browser at `localhost` (H.264), another device with Chrome or Edge (H.264) and with Firefox (JPEG), Unity in the background, pausing, and entering and leaving Play.
 
 ## Add a button to the web client

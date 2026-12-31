@@ -8,6 +8,7 @@ using UnityEditor.Compilation;
 using UnityEditor.SceneManagement;
 using UnityEditorInternal;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Terrizzza.RemotePlayer
 {
@@ -15,15 +16,18 @@ namespace Terrizzza.RemotePlayer
     // editor commands (refresh, save, recompile, restart, quit), compile progress/errors and a queued Play.
     static partial class RemotePlayerServer
     {
-        const string PendingPlayKey = "RemotePlayer.pendingPlay";
+        const string PendingPlayKey = "RemotePlayer.pendingPlay", PendingQuitKey = "RemotePlayer.pendingQuit", CommandsKey = "RemotePlayer.commands";
         static double nextRefresh, lastStatus;
         static int compiled, compileTotal;
         static string lastAssembly;
         static readonly List<string> compileErrors = new List<string>();
         static volatile string statusJson = "{}";
+        static string unsaved = ""; // what the last save, restart or quit could not save
 
         static void InitEditorControl()
         {
+            foreach (var c in SessionState.GetString(CommandsKey, "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)) inbox.Enqueue(new Msg { t = "_ctl", c = c });
+            SessionState.EraseString(CommandsKey);
             KeepAwake();
             CreateWakeEvent();
             // A slow reload leaves time to switch to another app, so it is held whether or not Unity is in front now.
@@ -51,6 +55,14 @@ namespace Terrizzza.RemotePlayer
             };
         }
 
+        /// Commands already answered with "ok" that a domain reload would drop: a slow one leaves seconds for them to arrive.
+        static void KeepCommands()
+        {
+            var commands = new List<string>();
+            while (inbox.TryDequeue(out var m)) if (m.t == "_ctl" || m.t == "cmd") commands.Add(m.c);
+            SessionState.SetString(CommandsKey, string.Join("\n", commands));
+        }
+
         static bool EditorBusy => EditorApplication.isCompiling || EditorApplication.isUpdating;
         static bool PendingPlay => SessionState.GetBool(PendingPlayKey, false);
 
@@ -70,17 +82,23 @@ namespace Terrizzza.RemotePlayer
                 SessionState.EraseBool(PendingPlayKey);
                 if (!EditorUtility.scriptCompilationFailed) EditorApplication.isPlaying = true;
             }
+            if (SessionState.GetBool(PendingQuitKey, false) && !EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                SessionState.EraseBool(PendingQuitKey);
+                Quit();
+            }
             if (now - lastStatus > 0.25)
             {
                 lastStatus = now;
                 statusJson = "{\"state\":\"" + (!EditorApplication.isPlaying ? "editing" : EditorApplication.isPaused ? "paused" : "playing")
                     + "\",\"compiling\":" + Json(EditorApplication.isCompiling) + ",\"importing\":" + Json(EditorApplication.isUpdating)
                     + ",\"compileErrors\":" + Json(EditorUtility.scriptCompilationFailed) + ",\"pendingPlay\":" + Json(PendingPlay)
-                    + ",\"focused\":" + Json(InternalEditorUtility.isApplicationActive) + "}";
+                    + ",\"focused\":" + Json(InternalEditorUtility.isApplicationActive) + ",\"unsaved\":" + Json(unsaved) + "}";
             }
         }
 
         static string Json(bool b) => b ? "true" : "false";
+        static string Json(string s) => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", " ").Replace("\r", "") + "\"";
 
         /// Detail and progress for the busy overlay while compiling, or the first error once compilation failed.
         static (string busy, string detail, float progress) CompileState()
@@ -119,23 +137,66 @@ namespace Terrizzza.RemotePlayer
                     return true;
                 case "restart":
                     if (EditorApplication.isPlaying) { EditorApplication.isPlaying = false; return true; } // send again once stopped
-                    SaveAll();
+                    if (!SaveAll()) return true;
                     EditorApplication.OpenProject(Directory.GetParent(Application.dataPath).FullName);
                     return true;
                 case "quit":
-                    if (EditorApplication.isPlaying) EditorApplication.isPlaying = false;
-                    SaveAll();
-                    EditorApplication.Exit(0);
+                    // Leaving Play takes some frames, and until then the scenes as they were before Play cannot be saved.
+                    if (EditorApplication.isPlayingOrWillChangePlaymode)
+                    {
+                        SessionState.EraseBool(PendingPlayKey);
+                        SessionState.SetBool(PendingQuitKey, true);
+                        EditorApplication.isPlaying = false;
+                    }
+                    else Quit();
                     return true;
             }
             return false;
         }
 
-        static void SaveAll()
+        /// Exit closes without asking, so it only goes ahead once nothing would be lost.
+        static void Quit()
         {
-            if (!EditorApplication.isPlaying) EditorSceneManager.SaveOpenScenes();
-            AssetDatabase.SaveAssets();
+            if (SaveAll()) EditorApplication.Exit(0);
         }
+
+        /// Never opens a dialog: with nobody in front of this computer it would block Unity for good. SaveOpenScenes opens one for a
+        /// scene without a file, even an untouched one. Returns false if something is still unsaved, and says what in the status.
+        static bool SaveAll()
+        {
+            var failed = new List<string>();
+            if (!EditorApplication.isPlaying)
+            {
+                for (int i = 0; i < SceneManager.sceneCount; i++)
+                {
+                    var scene = SceneManager.GetSceneAt(i);
+                    if (!scene.isLoaded || !scene.isDirty) continue;
+                    bool untitled = scene.path == "";
+                    string path = untitled ? AssetDatabase.GenerateUniqueAssetPath("Assets/Untitled.unity") : scene.path;
+                    if (!CanWrite(path) || !EditorSceneManager.SaveScene(scene, path)) failed.Add(path);
+                    else if (untitled) Debug.Log("[RemotePlayer] Scene saved as " + path);
+                }
+                var prefab = PrefabStageUtility.GetCurrentPrefabStage();
+                if (prefab != null && prefab.scene.isDirty)
+                {
+                    bool saved = false;
+                    if (CanWrite(prefab.assetPath)) PrefabUtility.SaveAsPrefabAsset(prefab.prefabContentsRoot, prefab.assetPath, out saved);
+                    if (saved) prefab.ClearDirtiness();
+                    else failed.Add(prefab.assetPath);
+                }
+            }
+            AssetDatabase.SaveAssets();
+            // Import settings not applied, graphs and the like. Their own save may ask something, so they are left to the user.
+            foreach (var window in Resources.FindObjectsOfTypeAll<EditorWindow>())
+                if (window.hasUnsavedChanges) failed.Add(window.titleContent.text);
+            unsaved = string.Join(", ", failed);
+            if (unsaved == "") return true;
+            Debug.LogError("[RemotePlayer] Not saved: " + unsaved + ". Unity will not be closed or restarted from here until it is.");
+            return false;
+        }
+
+        /// Saving over a read-only file opens a dialog.
+        static bool CanWrite(string path) => !File.Exists(path) || (File.GetAttributes(path) & FileAttributes.ReadOnly) == 0;
 
         // App Nap throttles a hidden or locked Unity; a user-initiated activity keeps it running at full speed.
         const string ObjC = "/usr/lib/libobjc.dylib";

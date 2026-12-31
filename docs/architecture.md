@@ -92,6 +92,9 @@ Each of these cost a bug. Check here before "simplifying" the code.
 - A loaded native library cannot be replaced until Unity restarts. `StartVideo` calls the newest function first, so an outdated library falls back to JPEG.
 - Unfocused, the Editor sleeps and does not import assets. The package wakes it with an empty system event and refreshes by itself outside Play.
 - Entering Play and resuming focus the Game view, which raises Unity and restores a minimized window. In the background, `KeepInBackground` makes Unity skip that step and does the rest of it: the Game tab, the start view (without it `Screen` has a wrong size in `Awake`) and what Stop goes back to.
+- `SaveOpenScenes` opens a dialog for a scene without a file, even an untouched one, and so does saving over a read-only file. With nobody in front, that blocks Unity for good. `EditorApplication.Exit` is the opposite: it closes without asking and drops what is not saved. `SaveAll` avoids both.
+- Leaving Play takes some frames. Until then the scenes as they were before Play cannot be saved, so `quit` waits.
+- Unity may stop for seconds just before a domain reload while the ports still answer. Commands that arrive then go through `SessionState`.
 - Mono's `ReuseAddress` also sets `SO_REUSEPORT` on macOS, which lets a second process take the same port. The option is set by hand.
 
 **Browser**
