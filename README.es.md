@@ -7,14 +7,18 @@
 <h1 align="center">Unity Remote Player</h1>
 
 <p align="center">
-  Juega y controla el <b>Editor de Unity</b> desde cualquier navegador de tu red,<br>
-  o incrústalo en tu IDE de agentes (ADE).<br>
+  <b>Utiliza la pestaña Game de Unity desde el navegador</b>, en cualquier dispositivo de tu red<br>
+  o dentro de tu IDE de agentes (ADE). Gratis y de código abierto.
+</p>
+
+<p align="center">
+  <a href="https://unityremoteplayer.terrizzza.com/es/"><b>Web</b></a> · <a href="#inicio-rápido">Inicio rápido</a> · <a href="#incrústalo-en-tu-ide-de-agentes">En tu ADE</a> · <a href="#seguridad">Seguridad</a><br>
   <a href="README.md">English</a> · <b>Español</b>
 </p>
 
-Solo envía la imagen del Game view y recibe lo que haces: teclado, ratón, multitáctil y mando. No comparte la pantalla y no hace falta tocar la ventana de Unity.
+<p align="center"><a href="https://unityremoteplayer.terrizzza.com/es/"><img src="docs/images/hero-es.webp" width="100%" alt="Utiliza la pestaña Game de Unity desde el navegador: un juego de ejemplo en marcha en el visor, con Play, Pause y Step en la barra"></a></p>
 
-<p align="center"><img src="docs/images/web-client.png" width="100%" alt="El cliente web: Pocket Dunk en marcha en el Editor, con la consola de Unity acoplada a la derecha"></p>
+Solo envía la imagen del Game view y recibe lo que haces: teclado, ratón, multitáctil y mando. No comparte la pantalla y no hace falta tocar la ventana de Unity.
 
 > [!TIP]
 > **🤖 Que lo instale tu IA.** Abre tu proyecto de Unity con tu asistente (Claude Code, Codex, Cursor…) y dile:
@@ -69,6 +73,8 @@ El paquete es C# y el cliente web es una sola página: no hay que instalar nada 
 Pueden mirar varias personas a la vez. Todas pueden controlar el juego.
 
 ### Incrústalo en tu IDE de agentes
+
+<p align="center"><img src="docs/images/ade-es.webp" width="100%" alt="Ilustración de un IDE de agentes con el juego en su panel de navegador, junto al chat del agente"></p>
 
 El player es una página web normal, así que cabe donde quepa una web: el panel de navegador de un ADE (IDE de agentes) como Orca o Cursor, un panel de control o un `<iframe>`. Abre ahí `http://localhost:47801` y juega al lado de tu agente, que puede compilar y dar a Play [por HTTP](#para-scripts-y-agentes-de-ia).
 

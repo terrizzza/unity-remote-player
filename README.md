@@ -7,14 +7,18 @@
 <h1 align="center">Unity Remote Player</h1>
 
 <p align="center">
-  Play and control the <b>Unity Editor</b> from any browser on your network,<br>
-  or embed it inside your agent IDE (ADE).<br>
+  <b>Use Unity's Game tab from your browser</b>, on any device on your network<br>
+  or inside your agent IDE (ADE). Free and open source.
+</p>
+
+<p align="center">
+  <a href="https://unityremoteplayer.terrizzza.com/"><b>Website</b></a> · <a href="#quick-start">Quick start</a> · <a href="#embed-it-in-your-agent-ide">In your ADE</a> · <a href="#security">Security</a><br>
   <b>English</b> · <a href="README.es.md">Español</a>
 </p>
 
-It streams only the Game view and sends your input back: keyboard, mouse, multitouch and gamepad. No screen sharing, and you never have to touch Unity's window.
+<p align="center"><a href="https://unityremoteplayer.terrizzza.com/"><img src="docs/images/hero-en.webp" width="100%" alt="Use Unity's Game tab from your browser: a sample game playing in the viewer, with Play, Pause and Step in the top bar"></a></p>
 
-<p align="center"><img src="docs/images/web-client.png" width="100%" alt="The web client: Pocket Dunk running in the Editor, with Unity's console docked on the right"></p>
+It streams only the Game view and sends your input back: keyboard, mouse, multitouch and gamepad. No screen sharing, and you never have to touch Unity's window.
 
 > [!TIP]
 > **🤖 Let your AI set it up.** Open your Unity project with your coding agent (Claude Code, Codex, Cursor…) and say:
@@ -69,6 +73,8 @@ The package is C# and the web client is a single page, with nothing to install o
 Several people can watch at once. All of them can control the game.
 
 ### Embed it in your agent IDE
+
+<p align="center"><img src="docs/images/ade-en.webp" width="100%" alt="Illustration of an agent IDE with the game in its browser panel, next to the agent's chat"></p>
 
 The player is a normal web page, so it fits anywhere a web page does: the browser panel of an ADE (agent IDE) such as Orca or Cursor, a dashboard, or an `<iframe>`. Open `http://localhost:47801` there and play the game next to your agent, which can compile and press Play [over HTTP](#for-scripts-and-ai-agents).
 
