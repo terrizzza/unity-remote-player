@@ -587,7 +587,7 @@ view.addEventListener("wheel", e => {
   e.preventDefault();
   const p = norm(e);
   send({ t: "mouse", x: p.x, y: p.y }); // in touch mode the game does not know where the cursor is
-  // wheelDelta is 120 per wheel notch and 3 per trackpad pixel; 12 trackpad pixels count as a notch, like in the macOS app.
+  // wheelDelta is 120 per wheel notch and 3 per trackpad pixel; 12 trackpad pixels count as a notch.
   const k = e.wheelDeltaX === -3 * e.deltaX && e.wheelDeltaY === -3 * e.deltaY ? 36 : 120;
   send({ t: "scroll", x: e.wheelDeltaX / k, y: e.wheelDeltaY / k });
 }, { passive: false });

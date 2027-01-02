@@ -118,7 +118,7 @@ namespace Terrizzza.RemotePlayer
                     foreach (var ch in m.s ?? "")
                     {
                         Device<Keyboard>("RemoteKeyboard").OnTextInput(ch);
-                        if (char.IsControl(ch)) continue; // the macOS app sends Backspace as text too
+                        if (char.IsControl(ch)) continue; // clients may send Backspace as text too
                         // Ctrl+A is a shortcut, not an "a"; Ctrl+Alt is AltGr, which does type.
                         if (!Held(Key.LeftCtrl, Key.RightCtrl) || Held(Key.LeftAlt, Key.RightAlt)) QueueChar(ch);
                     }
